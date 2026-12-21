@@ -64,7 +64,7 @@ const DashboardNavbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-green-100 bg-white/90 shadow-sm backdrop-blur-xl">
+    <header className="sticky top-0 z-40 w-full border-b border-emerald-100 bg-white/95 shadow-sm backdrop-blur-xl">
 
       <div className="mx-auto flex min-h-[76px] max-w-[1600px] items-center justify-between gap-3 px-4 md:gap-4 md:px-8">
 
@@ -81,12 +81,13 @@ const DashboardNavbar = () => {
 
         {/* DESKTOP NAVIGATION */}
         <nav className="hidden items-center gap-2 lg:flex">
+
           <Link
             to="/dashboard"
             className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
               !isDailyProblem
-                ? "bg-green-50 text-green-700"
-                : "text-gray-500 hover:bg-gray-50 hover:text-green-700"
+                ? "bg-emerald-50 text-emerald-700"
+                : "text-gray-500 hover:bg-gray-50 hover:text-emerald-700"
             }`}
           >
             <BsGrid />
@@ -97,13 +98,14 @@ const DashboardNavbar = () => {
             to="/dashboard/daily-problem"
             className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
               isDailyProblem
-                ? "bg-green-600 text-white shadow-md shadow-green-200"
-                : "text-gray-500 hover:bg-gray-50 hover:text-green-700"
+                ? "bg-emerald-500 text-white shadow-md shadow-emerald-200"
+                : "text-gray-500 hover:bg-gray-50 hover:text-emerald-700"
             }`}
           >
             <BsCodeSlash />
             Problem of the Day
           </Link>
+
         </nav>
 
         {/* USER SECTION */}
@@ -112,11 +114,11 @@ const DashboardNavbar = () => {
           {/* CREDITS */}
           <Link
             to="/dashboard/buy-credits"
-            className="hidden items-center gap-2 rounded-xl border border-green-100 bg-gradient-to-r from-green-50 to-emerald-50 px-3 py-2.5 transition hover:bg-green-100 sm:flex md:px-4"
+            className="hidden items-center gap-2 rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-2.5 transition hover:border-emerald-200 hover:bg-emerald-100 sm:flex md:px-4"
           >
-            <BsCoin className="text-green-600" />
+            <BsCoin className="text-emerald-600" />
 
-            <span className="text-sm font-bold text-green-700">
+            <span className="text-sm font-bold text-emerald-700">
               {credits} Credits
             </span>
           </Link>
@@ -125,7 +127,7 @@ const DashboardNavbar = () => {
           <button
             type="button"
             aria-label="Notifications"
-            className="relative flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 transition hover:bg-green-50 hover:text-green-700"
+            className="relative flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 transition hover:bg-emerald-50 hover:text-emerald-700"
           >
             <BsBell size={20} />
           </button>
@@ -138,9 +140,9 @@ const DashboardNavbar = () => {
               onClick={() => setProfileOpen((prev) => !prev)}
               aria-expanded={profileOpen}
               aria-label="Open profile menu"
-              className="flex items-center gap-2 rounded-xl p-1.5 transition hover:bg-green-50"
+              className="flex items-center gap-2 rounded-xl p-1.5 transition hover:bg-emerald-50"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-green-100 to-emerald-200 text-green-700 ring-2 ring-green-50">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-teal-200 text-emerald-700 ring-2 ring-emerald-50">
                 <FaUserAstronaut size={19} />
               </div>
 
@@ -149,7 +151,7 @@ const DashboardNavbar = () => {
                   {name}
                 </p>
 
-                <p className="text-xs font-medium text-green-600">
+                <p className="text-xs font-medium text-emerald-600">
                   Candidate
                 </p>
               </div>
@@ -164,21 +166,23 @@ const DashboardNavbar = () => {
 
             {/* DROPDOWN MENU */}
             {profileOpen && (
-              <div className="absolute right-0 top-full z-50 mt-3 w-60 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl">
+              <div className="absolute right-0 top-full z-50 mt-3 w-60 overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-xl">
 
-                <div className="border-b border-gray-100 bg-green-50/70 p-4">
+                <div className="border-b border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50/70 p-4">
+
                   <p className="truncate text-sm font-bold text-gray-800">
                     {name}
                   </p>
 
                   <p className="mt-1 text-xs text-gray-500">
-                    Your InterviewIQ.AI account
+                    Your Nexora AI account
                   </p>
 
-                  <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-green-700">
+                  <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-emerald-700">
                     <BsCoin />
                     {credits} Credits available
                   </p>
+
                 </div>
 
                 <div className="p-2">
@@ -186,7 +190,7 @@ const DashboardNavbar = () => {
                   <Link
                     to="/dashboard"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-green-50 hover:text-green-700"
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-emerald-50 hover:text-emerald-700"
                   >
                     <BsPerson size={17} />
                     My Dashboard
@@ -195,7 +199,7 @@ const DashboardNavbar = () => {
                   <Link
                     to="/dashboard/buy-credits"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-green-50 hover:text-green-700"
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-emerald-50 hover:text-emerald-700"
                   >
                     <BsCoin size={17} />
                     Buy Credits
@@ -217,6 +221,7 @@ const DashboardNavbar = () => {
                 </div>
               </div>
             )}
+
           </div>
         </div>
       </div>
@@ -226,9 +231,9 @@ const DashboardNavbar = () => {
 
         <Link
           to="/dashboard"
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold ${
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition ${
             !isDailyProblem
-              ? "bg-green-50 text-green-700"
+              ? "bg-emerald-50 text-emerald-700"
               : "bg-gray-50 text-gray-500"
           }`}
         >
@@ -238,9 +243,9 @@ const DashboardNavbar = () => {
 
         <Link
           to="/dashboard/daily-problem"
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold ${
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition ${
             isDailyProblem
-              ? "bg-green-600 text-white"
+              ? "bg-emerald-500 text-white"
               : "bg-gray-50 text-gray-500"
           }`}
         >

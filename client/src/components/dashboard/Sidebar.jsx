@@ -1,4 +1,3 @@
-
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -9,13 +8,13 @@ import {
   BsFileEarmarkPerson,
   BsGraphUp,
   BsGear,
-  BsRobot,
   BsStars,
   BsBullseye,
   BsCodeSlash,
   BsBook,
   BsWallet2,
-  BsCoin
+  BsCoin,
+  BsArrowUpRight
 } from "react-icons/bs";
 
 const Sidebar = () => {
@@ -37,23 +36,34 @@ const Sidebar = () => {
   return (
     <aside className="hidden lg:flex flex-col w-64 min-h-screen bg-white border-r border-gray-100 px-5 py-7">
 
-      {/* Logo */}
-      <Link to="/" className="flex items-center gap-3 px-2 mb-12">
-        <div className="bg-green-600 text-white p-2.5 rounded-xl">
-          <BsRobot size={24} />
+      {/* Nexora AI Brand */}
+      <Link to="/" className="flex items-center gap-3 px-2 mb-12 group">
+
+        <div className="flex items-center justify-center w-11 h-11 rounded-xl overflow-hidden shadow-lg shadow-emerald-200/50 group-hover:scale-105 transition-transform duration-300">
+          <img
+            src="/nexora-logo.png"
+            alt="Nexora AI Logo"
+            className="w-full h-full object-cover"
+          />
         </div>
 
-        <span className="text-xl font-extrabold text-gray-900">
-          Interview<span className="text-green-600">IQ</span>.AI
-        </span>
+        <div className="flex flex-col">
+          <span className="text-xl font-extrabold tracking-tight text-gray-900 leading-tight">
+            Nexora <span className="text-emerald-600">AI</span>
+          </span>
+
+          <span className="text-[9px] font-semibold tracking-[2px] text-gray-400 uppercase">
+            Your Career. Reimagined.
+          </span>
+        </div>
       </Link>
 
-      <p className="text-xs font-bold text-gray-400 uppercase tracking-wider px-3 mb-4">
+      <p className="text-[11px] font-bold text-gray-400 uppercase tracking-[2px] px-3 mb-4">
         Workspace
       </p>
 
       {/* Navigation */}
-      <nav className="space-y-2">
+      <nav className="space-y-1.5">
         {menuItems.map((item) => {
           const Icon = item.icon;
 
@@ -68,39 +78,62 @@ const Sidebar = () => {
             <Link
               key={item.name}
               to={item.path}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition ${
+              className={`group flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-200 ${
                 active
-                  ? "bg-green-50 text-green-700"
-                  : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                  ? "bg-emerald-50 text-emerald-700 shadow-sm"
+                  : "text-gray-500 hover:bg-gray-50 hover:text-emerald-700"
               }`}
             >
-              <Icon size={19} />
+              <Icon
+                size={19}
+                className={`transition-colors ${
+                  active
+                    ? "text-emerald-600"
+                    : "text-gray-400 group-hover:text-emerald-600"
+                }`}
+              />
+
               <span className="text-sm">{item.name}</span>
+
+              {active && (
+                <span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              )}
             </Link>
           );
         })}
       </nav>
 
       {/* Bottom Section */}
-      <div className="mt-auto">
-        <div className="bg-green-50 border border-green-100 rounded-2xl p-4">
-          <div className="flex items-center gap-2 text-green-700 mb-2">
-            <BsStars />
+      <div className="mt-auto pt-8">
+
+        <div className="relative overflow-hidden bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 rounded-2xl p-4">
+          <div className="absolute -right-5 -top-5 w-20 h-20 bg-emerald-100/60 rounded-full blur-xl" />
+
+          <div className="relative flex items-center gap-2 text-emerald-700 mb-2">
+            <BsStars size={17} />
             <span className="text-sm font-bold">Keep improving!</span>
           </div>
 
-          <p className="text-xs text-gray-500 leading-relaxed">
+          <p className="relative text-xs text-gray-500 leading-relaxed">
             Practice regularly and build confidence for your next interview.
           </p>
         </div>
 
         <Link
           to="/"
-          className="flex items-center gap-3 text-gray-500 hover:text-green-700 mt-6 px-3 text-sm"
+          className="flex items-center gap-3 text-gray-500 hover:text-emerald-700 mt-6 px-3 text-sm transition-colors"
         >
           <BsGear size={18} />
-          Back to Home
+          <span>Back to Home</span>
+          <BsArrowUpRight size={14} className="ml-auto" />
         </Link>
+
+        <div className="mt-6 px-3">
+          <p className="text-[10px] text-gray-300 font-medium tracking-wide">
+            © {new Date().getFullYear()} NEXORA AI
+          </p>
+        </div>
+
       </div>
     </aside>
   );

@@ -105,7 +105,7 @@ const TransactionHistory = () => {
             </h1>
 
             <p className="text-gray-500 mt-2">
-              Track all your credits earned and spent on InterviewIQ.AI.
+              Track all your credits earned and spent on Nexora AI.
             </p>
           </div>
 

@@ -616,7 +616,7 @@ const InterviewSession = () => {
         <div className="flex flex-col md:flex-row justify-between gap-5 mb-7">
           <div>
             <p className="text-green-600 font-bold text-sm flex items-center gap-2">
-              <BsStars /> INTERVIEWIQ.AI
+              <BsStars />  Nexora AI
             </p>
 
             <h1 className="text-3xl font-bold text-gray-900 mt-2">

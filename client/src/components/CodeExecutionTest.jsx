@@ -16,7 +16,7 @@ const CodeExecutionTest = () => {
         `${ServerUrl}/api/code/run`,
         {
           language: "python",
-          code: "print('Hello InterviewIQ')",
+          code: "print('Hello Nexora AI!')",
           input: ""
         },
         {

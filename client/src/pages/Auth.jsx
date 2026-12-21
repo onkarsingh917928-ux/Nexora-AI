@@ -18,7 +18,6 @@ import axios from "axios";
 import { useDispatch } from "react-redux";
 
 import {
-  BsRobot,
   BsStars,
   BsGoogle,
   BsEye,
@@ -257,7 +256,7 @@ const Auth = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f5fbf7] flex items-center justify-center px-5 py-12 relative overflow-hidden">
+    <div className="min-h-screen bg-[#07110E] flex items-center justify-center px-5 py-12 relative overflow-hidden">
 
       {/* Animated Background */}
       <div className="absolute inset-0 pointer-events-none">
@@ -271,7 +270,7 @@ const Auth = () => {
             duration: 12,
             repeat: Infinity
           }}
-          className="absolute -top-32 -left-32 w-96 h-96 bg-green-300/30 rounded-full blur-[100px]"
+          className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/20 rounded-full blur-[110px]"
         />
 
         <motion.div
@@ -283,57 +282,63 @@ const Auth = () => {
             duration: 15,
             repeat: Infinity
           }}
-          className="absolute bottom-0 right-0 w-96 h-96 bg-emerald-300/30 rounded-full blur-[100px]"
+          className="absolute bottom-0 right-0 w-96 h-96 bg-teal-400/20 rounded-full blur-[110px]"
         />
 
       </div>
 
       <div className="relative z-10 w-full max-w-md">
 
-        {/* Logo */}
+        {/* Nexora AI Logo */}
         <Link
           to="/"
           className="flex justify-center items-center gap-3 mb-8"
         >
-          <div className="bg-green-600 text-white p-3 rounded-2xl shadow-lg shadow-green-600/20">
-            <BsRobot size={30} />
+          <div className="w-14 h-14 bg-gradient-to-br from-emerald-400 to-emerald-600 text-white rounded-2xl shadow-lg shadow-emerald-500/20 flex items-center justify-center">
+            <BsStars size={30} />
           </div>
 
-          <h1 className="text-3xl font-extrabold text-gray-900">
-            Interview<span className="text-green-600">IQ</span>.AI
-          </h1>
+          <div>
+            <h1 className="text-3xl font-extrabold text-white tracking-tight">
+              Nexora <span className="text-emerald-400">AI</span>
+            </h1>
+
+            <p className="text-[10px] text-emerald-300/70 tracking-[3px] uppercase font-semibold">
+              Career. Reimagined.
+            </p>
+          </div>
         </Link>
 
         {/* Auth Card */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white/90 backdrop-blur-xl border border-green-100 rounded-[28px] shadow-2xl shadow-green-900/10 p-7 sm:p-9"
+          className="bg-[#101C18]/95 backdrop-blur-xl border border-emerald-900/50 rounded-[28px] shadow-2xl shadow-black/30 p-7 sm:p-9"
         >
 
           {/* Heading */}
           <div className="text-center mb-7">
 
             <div className="flex justify-center mb-4">
-              <div className="bg-green-50 text-green-600 p-3 rounded-2xl">
+              <div className="bg-emerald-500/10 text-emerald-400 p-3 rounded-2xl">
                 <BsStars size={28} />
               </div>
             </div>
 
-            <h2 className="text-3xl font-bold text-gray-900">
+            <h2 className="text-3xl font-bold text-white">
               {isLogin ? "Welcome Back!" : "Create Account"}
             </h2>
 
-            <p className="text-gray-500 mt-2 text-sm">
+            <p className="text-gray-400 mt-2 text-sm">
               {isLogin
-                ? "Continue your interview preparation journey."
-                : "Start your journey towards interview success."}
+                ? "Continue your career preparation journey."
+                : "Start building your future with Nexora AI."}
             </p>
 
           </div>
 
           {/* Login/Register Toggle */}
-          <div className="grid grid-cols-2 bg-gray-100 p-1.5 rounded-xl mb-7">
+          <div className="grid grid-cols-2 bg-[#07110E] p-1.5 rounded-xl mb-7">
 
             <button
               type="button"
@@ -344,8 +349,8 @@ const Auth = () => {
               }}
               className={`py-3 rounded-lg font-semibold transition ${
                 isLogin
-                  ? "bg-green-600 text-white shadow-md"
-                  : "text-gray-500 hover:text-gray-800"
+                  ? "bg-emerald-500 text-[#07110E] shadow-md"
+                  : "text-gray-400 hover:text-white"
               }`}
             >
               Login
@@ -360,8 +365,8 @@ const Auth = () => {
               }}
               className={`py-3 rounded-lg font-semibold transition ${
                 !isLogin
-                  ? "bg-green-600 text-white shadow-md"
-                  : "text-gray-500 hover:text-gray-800"
+                  ? "bg-emerald-500 text-[#07110E] shadow-md"
+                  : "text-gray-400 hover:text-white"
               }`}
             >
               Register
@@ -384,7 +389,7 @@ const Auth = () => {
 
               {!isLogin && (
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <label className="block text-sm font-semibold text-gray-300 mb-2">
                     Full Name
                   </label>
 
@@ -395,13 +400,13 @@ const Auth = () => {
                     onChange={handleChange}
                     placeholder="Enter your full name"
                     required
-                    className="w-full border border-gray-200 rounded-xl px-4 py-3.5 outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100"
+                    className="w-full bg-[#07110E] border border-gray-700 text-white placeholder-gray-500 rounded-xl px-4 py-3.5 outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 transition"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="block text-sm font-semibold text-gray-300 mb-2">
                   Email Address
                 </label>
 
@@ -412,12 +417,12 @@ const Auth = () => {
                   onChange={handleChange}
                   placeholder="you@example.com"
                   required
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3.5 outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100"
+                  className="w-full bg-[#07110E] border border-gray-700 text-white placeholder-gray-500 rounded-xl px-4 py-3.5 outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 transition"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="block text-sm font-semibold text-gray-300 mb-2">
                   Password
                 </label>
 
@@ -430,13 +435,13 @@ const Auth = () => {
                     placeholder="Enter your password"
                     required
                     minLength={6}
-                    className="w-full border border-gray-200 rounded-xl px-4 py-3.5 pr-12 outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100"
+                    className="w-full bg-[#07110E] border border-gray-700 text-white placeholder-gray-500 rounded-xl px-4 py-3.5 pr-12 outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 transition"
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-400"
                   >
                     {showPassword ? <BsEyeSlash /> : <BsEye />}
                   </button>
@@ -448,7 +453,7 @@ const Auth = () => {
                   <button
                     type="button"
                     onClick={handleForgotPassword}
-                    className="text-sm font-semibold text-green-600 hover:text-green-700"
+                    className="text-sm font-semibold text-emerald-400 hover:text-emerald-300"
                   >
                     Forgot Password?
                   </button>
@@ -460,7 +465,7 @@ const Auth = () => {
                 whileTap={{ scale: 0.97 }}
                 type="submit"
                 disabled={loading}
-                className="w-full py-4 rounded-xl bg-gradient-to-r from-green-600 to-emerald-500 text-white font-bold shadow-lg shadow-green-600/20 disabled:opacity-60"
+                className="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 text-[#07110E] font-bold shadow-lg shadow-emerald-500/20 disabled:opacity-60 transition"
               >
                 {loading
                   ? "Please wait..."
@@ -475,23 +480,23 @@ const Auth = () => {
 
           {/* Error Message */}
           {error && (
-            <div className="mt-4 p-3 rounded-xl bg-red-50 text-red-600 text-sm">
+            <div className="mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
               {error}
             </div>
           )}
 
           {/* Success Message */}
           {success && (
-            <div className="mt-4 p-3 rounded-xl bg-green-50 text-green-700 text-sm">
+            <div className="mt-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm">
               {success}
             </div>
           )}
 
           {/* Divider */}
           <div className="flex items-center gap-4 my-6">
-            <div className="flex-1 h-px bg-gray-200" />
-            <span className="text-sm text-gray-400">OR</span>
-            <div className="flex-1 h-px bg-gray-200" />
+            <div className="flex-1 h-px bg-gray-700" />
+            <span className="text-sm text-gray-500">OR</span>
+            <div className="flex-1 h-px bg-gray-700" />
           </div>
 
           {/* Google Authentication */}
@@ -499,9 +504,9 @@ const Auth = () => {
             type="button"
             onClick={handleGoogleAuth}
             disabled={googleLoading || loading}
-            className="w-full border border-gray-200 rounded-xl py-3.5 flex justify-center items-center gap-3 font-semibold text-gray-700 hover:bg-gray-50 transition disabled:opacity-60"
+            className="w-full border border-gray-700 rounded-xl py-3.5 flex justify-center items-center gap-3 font-semibold text-gray-200 hover:bg-white/5 transition disabled:opacity-60"
           >
-            <BsGoogle className="text-red-500 text-xl" />
+            <BsGoogle className="text-red-400 text-xl" />
 
             {googleLoading
               ? "Connecting..."
@@ -509,7 +514,7 @@ const Auth = () => {
           </button>
 
           {/* Bottom Toggle */}
-          <p className="text-center text-sm text-gray-500 mt-7">
+          <p className="text-center text-sm text-gray-400 mt-7">
             {isLogin
               ? "Don't have an account?"
               : "Already have an account?"}
@@ -521,7 +526,7 @@ const Auth = () => {
                 setError("");
                 setSuccess("");
               }}
-              className="ml-1 text-green-600 font-bold hover:underline"
+              className="ml-1 text-emerald-400 font-bold hover:underline"
             >
               {isLogin ? "Register" : "Login"}
             </button>
@@ -529,8 +534,8 @@ const Auth = () => {
 
         </motion.div>
 
-        <p className="text-center text-xs text-gray-400 mt-6">
-          © 2026 InterviewIQ.AI. All rights reserved.
+        <p className="text-center text-xs text-gray-500 mt-6">
+          © 2026 Nexora AI. All rights reserved.
         </p>
 
       </div>

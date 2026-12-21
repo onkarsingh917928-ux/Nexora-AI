@@ -140,7 +140,7 @@ const Dashboard = () => {
           <p className="text-green-50 text-sm md:text-base leading-relaxed mb-7">
             Every interview makes you better.
             Track your progress, practice consistently
-            and build confidence with InterviewIQ.AI.
+            and build confidence with Nexora AI.
           </p>
 
           <Link
@@ -505,7 +505,7 @@ const Dashboard = () => {
       </section>
 
       <footer className="text-center text-xs text-gray-400 py-8">
-        © 2026 InterviewIQ.AI. All rights reserved.
+        © 2026 Nexora AI. All rights reserved.
       </footer>
 
     </div>

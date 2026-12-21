@@ -67,13 +67,10 @@ app.use("/api/resume", resumeRouter);
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "InterviewIQ.AI API is running"
+    message: "Nexora AI API is running"
   });
 });
 
-// ==========================================
-// START SERVER
-// ==========================================
 
 const PORT = process.env.PORT || 8000;
 
@@ -82,7 +79,7 @@ const startServer = async () => {
     await connectDB();
 
     app.listen(PORT, "0.0.0.0", () => {
-      console.log(`InterviewIQ.AI server running on port ${PORT}`);
+      console.log(`Nexora AI server running on port ${PORT}`);
       console.log("Allowed frontend origins:", allowedOrigins);
     });
   } catch (error) {
