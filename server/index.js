@@ -16,15 +16,41 @@ import resumeRouter from "./routes/resume.route.js";
 
 const app = express();
 
+// ==========================================
+// CORS CONFIGURATION
+// ==========================================
+
+const allowedOrigins = (
+  process.env.CLIENT_URLS || "http://localhost:5173"
+)
+  .split(",")
+  .map((url) => url.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header (health checks, etc.)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
     credentials: true
   })
 );
 
+// ==========================================
+// MIDDLEWARES
+// ==========================================
+
 app.use(express.json());
 app.use(cookieParser());
+
+// ==========================================
+// API ROUTES
+// ==========================================
 
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
@@ -34,12 +60,20 @@ app.use("/api/code", codeExecutionRouter);
 app.use("/api/submission", submissionRouter);
 app.use("/api/resume", resumeRouter);
 
+// ==========================================
+// HOME / HEALTH CHECK
+// ==========================================
+
 app.get("/", (req, res) => {
-  res.json({
+  res.status(200).json({
     success: true,
     message: "InterviewIQ.AI API is running"
   });
 });
+
+// ==========================================
+// START SERVER
+// ==========================================
 
 const PORT = process.env.PORT || 8000;
 
@@ -47,8 +81,9 @@ const startServer = async () => {
   try {
     await connectDB();
 
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`InterviewIQ.AI server running on port ${PORT}`);
+      console.log("Allowed frontend origins:", allowedOrigins);
     });
   } catch (error) {
     console.error("Server startup failed:", error);
