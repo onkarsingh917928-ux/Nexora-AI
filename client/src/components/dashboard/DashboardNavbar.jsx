@@ -1,0 +1,256 @@
+
+import React, { useState } from "react";
+import { useSelector, useDispatch } from "react-redux";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import axios from "axios";
+
+import {
+  BsBell,
+  BsCoin,
+  BsGrid,
+  BsCodeSlash,
+  BsPerson,
+  BsBoxArrowRight,
+  BsChevronDown
+} from "react-icons/bs";
+
+import { FaUserAstronaut } from "react-icons/fa";
+
+import { setUserdata } from "../../redux/userSlice";
+import { ServerUrl } from "../../config";
+
+const DashboardNavbar = () => {
+  const userData = useSelector((state) => state.user.userData);
+
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const name = userData?.name || "Learner";
+  const credits = userData?.credits ?? "--";
+
+  const isDailyProblem =
+    location.pathname.includes("/dashboard/daily-problem");
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+
+    try {
+      setLoggingOut(true);
+
+      await axios.post(
+        `${ServerUrl}/api/auth/logout`,
+        {},
+        { withCredentials: true }
+      );
+
+      dispatch(setUserdata(null));
+      setProfileOpen(false);
+
+      navigate("/", { replace: true });
+    } catch (error) {
+      console.error("Logout error:", error);
+
+      alert(
+        error.response?.data?.message ||
+        "Unable to logout. Please try again."
+      );
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-green-100 bg-white/90 shadow-sm backdrop-blur-xl">
+
+      <div className="mx-auto flex min-h-[76px] max-w-[1600px] items-center justify-between gap-3 px-4 md:gap-4 md:px-8">
+
+        {/* WORKSPACE TITLE */}
+        <div>
+          <p className="text-xs font-medium text-gray-400">
+            Your workspace
+          </p>
+
+          <h2 className="text-base font-bold text-gray-800 md:text-lg">
+            {isDailyProblem ? "Daily Challenge" : "Dashboard"}
+          </h2>
+        </div>
+
+        {/* DESKTOP NAVIGATION */}
+        <nav className="hidden items-center gap-2 lg:flex">
+          <Link
+            to="/dashboard"
+            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+              !isDailyProblem
+                ? "bg-green-50 text-green-700"
+                : "text-gray-500 hover:bg-gray-50 hover:text-green-700"
+            }`}
+          >
+            <BsGrid />
+            Dashboard
+          </Link>
+
+          <Link
+            to="/dashboard/daily-problem"
+            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+              isDailyProblem
+                ? "bg-green-600 text-white shadow-md shadow-green-200"
+                : "text-gray-500 hover:bg-gray-50 hover:text-green-700"
+            }`}
+          >
+            <BsCodeSlash />
+            Problem of the Day
+          </Link>
+        </nav>
+
+        {/* USER SECTION */}
+        <div className="flex items-center gap-2 sm:gap-3 md:gap-5">
+
+          {/* CREDITS */}
+          <Link
+            to="/dashboard/buy-credits"
+            className="hidden items-center gap-2 rounded-xl border border-green-100 bg-gradient-to-r from-green-50 to-emerald-50 px-3 py-2.5 transition hover:bg-green-100 sm:flex md:px-4"
+          >
+            <BsCoin className="text-green-600" />
+
+            <span className="text-sm font-bold text-green-700">
+              {credits} Credits
+            </span>
+          </Link>
+
+          {/* NOTIFICATIONS */}
+          <button
+            type="button"
+            aria-label="Notifications"
+            className="relative flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 transition hover:bg-green-50 hover:text-green-700"
+          >
+            <BsBell size={20} />
+          </button>
+
+          {/* PROFILE DROPDOWN */}
+          <div className="relative border-l border-gray-100 pl-3">
+
+            <button
+              type="button"
+              onClick={() => setProfileOpen((prev) => !prev)}
+              aria-expanded={profileOpen}
+              aria-label="Open profile menu"
+              className="flex items-center gap-2 rounded-xl p-1.5 transition hover:bg-green-50"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-green-100 to-emerald-200 text-green-700 ring-2 ring-green-50">
+                <FaUserAstronaut size={19} />
+              </div>
+
+              <div className="hidden text-left sm:block">
+                <p className="max-w-28 truncate text-sm font-bold text-gray-800">
+                  {name}
+                </p>
+
+                <p className="text-xs font-medium text-green-600">
+                  Candidate
+                </p>
+              </div>
+
+              <BsChevronDown
+                className={`hidden text-gray-400 transition sm:block ${
+                  profileOpen ? "rotate-180" : ""
+                }`}
+                size={12}
+              />
+            </button>
+
+            {/* DROPDOWN MENU */}
+            {profileOpen && (
+              <div className="absolute right-0 top-full z-50 mt-3 w-60 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl">
+
+                <div className="border-b border-gray-100 bg-green-50/70 p-4">
+                  <p className="truncate text-sm font-bold text-gray-800">
+                    {name}
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    Your InterviewIQ.AI account
+                  </p>
+
+                  <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-green-700">
+                    <BsCoin />
+                    {credits} Credits available
+                  </p>
+                </div>
+
+                <div className="p-2">
+
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-green-50 hover:text-green-700"
+                  >
+                    <BsPerson size={17} />
+                    My Dashboard
+                  </Link>
+
+                  <Link
+                    to="/dashboard/buy-credits"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-green-50 hover:text-green-700"
+                  >
+                    <BsCoin size={17} />
+                    Buy Credits
+                  </Link>
+
+                  <div className="my-2 border-t border-gray-100" />
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <BsBoxArrowRight size={17} />
+
+                    {loggingOut ? "Logging out..." : "Logout"}
+                  </button>
+
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* MOBILE NAVIGATION */}
+      <div className="flex items-center gap-2 px-4 pb-3 lg:hidden">
+
+        <Link
+          to="/dashboard"
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold ${
+            !isDailyProblem
+              ? "bg-green-50 text-green-700"
+              : "bg-gray-50 text-gray-500"
+          }`}
+        >
+          <BsGrid />
+          Dashboard
+        </Link>
+
+        <Link
+          to="/dashboard/daily-problem"
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold ${
+            isDailyProblem
+              ? "bg-green-600 text-white"
+              : "bg-gray-50 text-gray-500"
+          }`}
+        >
+          <BsCodeSlash />
+          Daily Problem
+        </Link>
+
+      </div>
+    </header>
+  );
+};
+
+export default DashboardNavbar;

@@ -1,0 +1,29 @@
+﻿# Dependencies
+**/node_modules/
+
+# Environment variables and secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Firebase credentials
+**/*serviceAccount*.json
+**/*firebase-admin*.json
+
+# Build files
+**/dist/
+**/build/
+
+# Logs
+**/*.log
+npm-debug.log*
+
+# Deployment
+.vercel/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Runtime uploads
+**/uploads/

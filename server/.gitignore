@@ -1,0 +1,3 @@
+server/config/serviceAccountKey.json
+.env
+server/.env
