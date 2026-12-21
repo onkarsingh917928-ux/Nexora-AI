@@ -3,12 +3,24 @@ import genToken from "../config/token.js";
 import User from "../models/user.model.js";
 import { firebaseAuth } from "../config/firebaseAdmin.js";
 
-// Google + Email/Password Authentication
+// Cookie configuration
+const getCookieOptions = () => {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60 * 1000
+  };
+};
+
+// Google Authentication
 export const googleAuth = async (req, res) => {
   try {
     const { idToken, name: requestedName } = req.body;
 
-    // Validate Firebase ID token
     if (!idToken) {
       return res.status(400).json({
         success: false,
@@ -16,11 +28,8 @@ export const googleAuth = async (req, res) => {
       });
     }
 
-    // Verify Firebase identity
-    const decodedToken =
-      await firebaseAuth.verifyIdToken(idToken);
+    const decodedToken = await firebaseAuth.verifyIdToken(idToken);
 
-    // Require verified email
     if (!decodedToken.email || !decodedToken.email_verified) {
       return res.status(401).json({
         success: false,
@@ -31,30 +40,22 @@ export const googleAuth = async (req, res) => {
     const firebaseUid = decodedToken.uid;
     const email = decodedToken.email.toLowerCase();
 
-    // Get user's name
     const name =
       decodedToken.name ||
       requestedName?.trim() ||
       email.split("@")[0];
 
-    // Find existing account
     let user = await User.findOne({
-      $or: [
-        { firebaseUid },
-        { email }
-      ]
+      $or: [{ firebaseUid }, { email }]
     });
 
-    // Create new user if account doesn't exist
     if (!user) {
       user = await User.create({
         name,
         email,
         firebaseUid
       });
-
     } else {
-      // Prevent linking another Firebase identity
       if (
         user.firebaseUid &&
         user.firebaseUid !== firebaseUid
@@ -65,10 +66,8 @@ export const googleAuth = async (req, res) => {
         });
       }
 
-      // Link Firebase UID to existing account
       user.firebaseUid = firebaseUid;
 
-      // Update name if missing
       if (!user.name) {
         user.name = name;
       }
@@ -76,19 +75,9 @@ export const googleAuth = async (req, res) => {
       await user.save();
     }
 
-    // Generate application JWT
     const token = await genToken(user._id);
 
-    const isProduction =
-      process.env.NODE_ENV === "production";
-
-    // Set secure authentication cookie
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    res.cookie("token", token, getCookieOptions());
 
     return res.status(200).json({
       success: true,
@@ -112,18 +101,12 @@ export const googleAuth = async (req, res) => {
   }
 };
 
-
 // Logout
 export const logOut = async (req, res) => {
   try {
-    const isProduction =
-      process.env.NODE_ENV === "production";
+    const { maxAge, ...clearOptions } = getCookieOptions();
 
-    res.clearCookie("token", {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax"
-    });
+    res.clearCookie("token", clearOptions);
 
     return res.status(200).json({
       success: true,
