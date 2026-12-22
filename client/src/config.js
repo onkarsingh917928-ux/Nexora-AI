@@ -1,2 +1,2 @@
 
-export const ServerUrl = "http://localhost:8000"
+export const ServerUrl = "https://nexora-ai-gt7f.onrender.com";
