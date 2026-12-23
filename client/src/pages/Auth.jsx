@@ -25,8 +25,11 @@ import {
   FaLock,
   FaUser,
   FaArrowRight,
-  FaRobot
+  FaCheckCircle,
+  FaGraduationCap
 } from "react-icons/fa";
+
+import { BsStars } from "react-icons/bs";
 
 import { auth, provider } from "../firebase";
 import { ServerUrl } from "../config";
@@ -53,8 +56,6 @@ const Auth = () => {
   };
 
   const getFirebaseError = (error) => {
-    const code = error?.code;
-
     const errors = {
       "auth/invalid-email": "Please enter a valid email address.",
       "auth/user-not-found": "No account found with this email.",
@@ -63,19 +64,17 @@ const Auth = () => {
       "auth/email-already-in-use": "This email is already registered.",
       "auth/weak-password": "Password should be at least 6 characters.",
       "auth/popup-closed-by-user": "Google login popup was closed.",
-      "auth/popup-blocked": "Popup blocked by browser. Please allow popups.",
+      "auth/popup-blocked": "Popup blocked. Please allow popups.",
       "auth/network-request-failed": "Network error. Please try again.",
       "auth/too-many-requests": "Too many attempts. Try again later."
     };
 
-    return errors[code] || error.message || "Something went wrong.";
+    return errors[error?.code] || error.message || "Something went wrong.";
   };
 
   // Backend authentication
   const authenticateWithBackend = async (user, userName = "") => {
     const idToken = await getIdToken(user, true);
-
-    console.log("Firebase ID Token Generated");
 
     const response = await axios.post(
       `${ServerUrl}/api/auth/google`,
@@ -88,8 +87,6 @@ const Auth = () => {
       }
     );
 
-    console.log("Backend Auth Status:", response.status);
-
     if (!response.data.success) {
       throw new Error(
         response.data.message || "Backend authentication failed."
@@ -97,7 +94,6 @@ const Auth = () => {
     }
 
     dispatch(setUserdata(response.data.user));
-
     navigate("/dashboard");
   };
 
@@ -108,17 +104,10 @@ const Auth = () => {
 
     try {
       const result = await signInWithPopup(auth, provider);
-
-      console.log("Google Firebase Login Successful");
-
       await authenticateWithBackend(result.user);
-
     } catch (err) {
       console.error("Google Login Error:", err);
-
-      setError(
-        err.response?.data?.message || getFirebaseError(err)
-      );
+      setError(err.response?.data?.message || getFirebaseError(err));
     } finally {
       setLoading(false);
     }
@@ -127,7 +116,6 @@ const Auth = () => {
   // Email registration
   const handleRegister = async (e) => {
     e.preventDefault();
-
     resetMessages();
 
     if (!name.trim()) {
@@ -154,7 +142,6 @@ const Auth = () => {
       });
 
       await sendEmailVerification(result.user);
-
       await signOut(auth);
 
       setSuccess(
@@ -163,7 +150,6 @@ const Auth = () => {
 
       setIsLogin(true);
       setPassword("");
-
     } catch (err) {
       console.error("Registration Error:", err);
       setError(getFirebaseError(err));
@@ -175,7 +161,6 @@ const Auth = () => {
   // Email login
   const handleLogin = async (e) => {
     e.preventDefault();
-
     resetMessages();
     setLoading(true);
 
@@ -193,18 +178,13 @@ const Auth = () => {
         setError(
           "Please verify your email first. A new verification email has been sent."
         );
-
         return;
       }
 
       await authenticateWithBackend(result.user);
-
     } catch (err) {
       console.error("Login Error:", err);
-
-      setError(
-        err.response?.data?.message || getFirebaseError(err)
-      );
+      setError(err.response?.data?.message || getFirebaseError(err));
     } finally {
       setLoading(false);
     }
@@ -223,9 +203,7 @@ const Auth = () => {
 
     try {
       await sendPasswordResetEmail(auth, email);
-
       setSuccess("Password reset link sent to your email.");
-
     } catch (err) {
       setError(getFirebaseError(err));
     } finally {
@@ -241,234 +219,334 @@ const Auth = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-[#07110e] text-white flex items-center justify-center px-4 py-10 relative overflow-hidden">
+  const features = [
+    "AI-powered mock interviews",
+    "Smart resume analysis",
+    "Daily coding challenges",
+    "Personalized performance insights"
+  ];
 
-      {/* Background */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute w-96 h-96 bg-emerald-500/10 rounded-full blur-[120px] -top-20 -left-20" />
-        <div className="absolute w-96 h-96 bg-green-500/10 rounded-full blur-[120px] -bottom-20 -right-20" />
+  return (
+    <div className="min-h-screen bg-[#071a13] text-slate-900 flex items-center justify-center p-3 sm:p-6 lg:p-10 relative overflow-hidden">
+
+      {/* Background decoration */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute -top-40 -left-40 w-[500px] h-[500px] rounded-full bg-emerald-500/10 blur-[130px]" />
+        <div className="absolute -bottom-40 -right-40 w-[500px] h-[500px] rounded-full bg-green-400/10 blur-[130px]" />
+        <div className="absolute inset-0 opacity-[0.035] bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:24px_24px]" />
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 25 }}
+      <motion.main
+        initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative z-10 w-full max-w-md"
+        transition={{ duration: 0.55 }}
+        className="relative z-10 w-full max-w-6xl min-h-[680px] grid lg:grid-cols-2 overflow-hidden rounded-[28px] bg-white shadow-[0_30px_100px_rgba(0,0,0,0.35)]"
       >
 
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-400/20 mb-4">
-            <FaRobot className="text-3xl text-emerald-400" />
+        {/* LEFT BRAND PANEL */}
+        <section className="hidden lg:flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-[#0b3022] via-[#0b241b] to-[#07170f] p-12 text-white">
+
+          <div className="absolute -right-32 top-32 w-80 h-80 rounded-full border border-emerald-400/10" />
+          <div className="absolute -right-20 top-44 w-56 h-56 rounded-full border border-emerald-400/10" />
+          <div className="absolute bottom-20 -left-24 w-72 h-72 rounded-full bg-emerald-400/10 blur-[90px]" />
+
+          {/* Brand */}
+          <div className="relative z-10 flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+              <span className="text-[#082017] text-2xl font-black">N</span>
+              <BsStars className="text-[#082017] text-xs -ml-1 mt-[-17px]" />
+            </div>
+
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight">
+                Nexora <span className="text-emerald-400">AI</span>
+              </h1>
+              <p className="text-[10px] tracking-[3px] uppercase text-emerald-100/50">
+                Career. Reimagined.
+              </p>
+            </div>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight">
-            Nexora <span className="text-emerald-400">AI</span>
-          </h1>
+          {/* Main content */}
+          <div className="relative z-10 max-w-md py-12">
+            <div className="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 text-emerald-300 text-xs font-semibold mb-7">
+              <BsStars />
+              YOUR CAREER JOURNEY STARTS HERE
+            </div>
 
-          <p className="text-gray-400 mt-2 text-sm">
-            Your AI-powered placement preparation partner.
-          </p>
-        </div>
-
-        {/* Auth Card */}
-        <div className="bg-[#101d18] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl">
-
-          <div className="mb-7">
-            <h2 className="text-2xl font-bold">
-              {isLogin ? "Welcome Back!" : "Create Account"}
+            <h2 className="text-[42px] leading-[1.18] font-bold tracking-tight">
+              Unlock Your
+              <span className="block text-emerald-400">
+                Potential.
+              </span>
+              Shape Your Future.
             </h2>
 
-            <p className="text-gray-400 text-sm mt-2">
-              {isLogin
-                ? "Login to continue your learning journey."
-                : "Create your account and start preparing."}
+            <p className="mt-6 text-sm leading-7 text-emerald-50/60 max-w-sm">
+              Prepare smarter, build confidence and move closer to your dream
+              career with intelligent AI-powered placement preparation.
             </p>
+
+            <div className="mt-10 space-y-4">
+              {features.map((feature) => (
+                <div key={feature} className="flex items-center gap-3">
+                  <div className="w-6 h-6 flex items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
+                    <FaCheckCircle className="text-xs" />
+                  </div>
+                  <span className="text-sm text-white/80">{feature}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* Login/Register Switch */}
-          <div className="grid grid-cols-2 bg-black/30 rounded-xl p-1 mb-6">
-            <button
-              type="button"
-              onClick={() => {
-                setIsLogin(true);
-                resetMessages();
-              }}
-              className={`py-2.5 rounded-lg text-sm font-semibold transition ${
-                isLogin
-                  ? "bg-emerald-500 text-black"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              Login
-            </button>
+          {/* Bottom */}
+          <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-6">
+            <p className="text-xs text-white/40">
+              Intelligence. Innovation.
+            </p>
+            <div className="flex items-center gap-2 text-xs text-emerald-300/70">
+              <FaGraduationCap />
+              Build your future
+            </div>
+          </div>
+        </section>
 
-            <button
-              type="button"
-              onClick={() => {
-                setIsLogin(false);
-                resetMessages();
-              }}
-              className={`py-2.5 rounded-lg text-sm font-semibold transition ${
-                !isLogin
-                  ? "bg-emerald-500 text-black"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              Register
-            </button>
+        {/* RIGHT AUTH PANEL */}
+        <section className="flex flex-col justify-center bg-white px-6 py-10 sm:px-12 lg:px-14">
+
+          {/* Mobile brand */}
+          <div className="flex lg:hidden items-center justify-center gap-3 mb-9">
+            <div className="w-11 h-11 rounded-xl bg-[#0b3022] flex items-center justify-center">
+              <span className="text-emerald-400 text-2xl font-black">N</span>
+            </div>
+            <div>
+              <h1 className="text-2xl font-extrabold text-[#0b3022]">
+                Nexora <span className="text-emerald-600">AI</span>
+              </h1>
+              <p className="text-[10px] tracking-[2px] uppercase text-slate-400">
+                Career. Reimagined.
+              </p>
+            </div>
           </div>
 
-          {/* Messages */}
-          <AnimatePresence mode="wait">
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm"
+          <div className="w-full max-w-md mx-auto">
+
+            {/* Heading */}
+            <div className="mb-8">
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-5">
+                <BsStars className="text-xl" />
+              </div>
+
+              <h2 className="text-3xl font-bold tracking-tight text-slate-900">
+                {isLogin ? "Welcome back!" : "Create your account"}
+              </h2>
+
+              <p className="text-sm text-slate-500 mt-2 leading-6">
+                {isLogin
+                  ? "Enter your details to continue your journey."
+                  : "Join Nexora AI and take the next step in your career."}
+              </p>
+            </div>
+
+            {/* Login / Register tabs */}
+            <div className="grid grid-cols-2 p-1.5 bg-slate-100 rounded-xl mb-7">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLogin(true);
+                  resetMessages();
+                }}
+                className={`py-3 rounded-lg text-sm font-semibold transition-all ${
+                  isLogin
+                    ? "bg-white text-emerald-700 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
               >
-                {error}
-              </motion.div>
-            )}
+                Login
+              </button>
 
-            {success && (
-              <motion.div
-                initial={{ opacity: 0, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm"
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLogin(false);
+                  resetMessages();
+                }}
+                className={`py-3 rounded-lg text-sm font-semibold transition-all ${
+                  !isLogin
+                    ? "bg-white text-emerald-700 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
               >
-                {success}
-              </motion.div>
-            )}
-          </AnimatePresence>
+                Register
+              </button>
+            </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Messages */}
+            <AnimatePresence mode="wait">
+              {error && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
+                >
+                  {error}
+                </motion.div>
+              )}
 
-            {!isLogin && (
+              {success && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+                >
+                  {success}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="space-y-5">
+
+              {!isLogin && (
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    Full name
+                  </label>
+
+                  <div className="relative">
+                    <FaUser className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
+
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Enter your full name"
+                      required
+                      autoComplete="name"
+                      className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
-                <label className="text-sm text-gray-300 mb-2 block">
-                  Full Name
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Email address
                 </label>
 
                 <div className="relative">
-                  <FaUser className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                  <FaEnvelope className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
 
                   <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Enter your name"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
                     required
-                    className="w-full bg-black/30 border border-white/10 rounded-xl py-3.5 pl-11 pr-4 outline-none focus:border-emerald-400 transition text-sm"
+                    autoComplete="email"
+                    className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                   />
                 </div>
               </div>
-            )}
 
-            <div>
-              <label className="text-sm text-gray-300 mb-2 block">
-                Email Address
-              </label>
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Password
+                </label>
 
-              <div className="relative">
-                <FaEnvelope className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+                <div className="relative">
+                  <FaLock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
 
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  required
-                  className="w-full bg-black/30 border border-white/10 rounded-xl py-3.5 pl-11 pr-4 outline-none focus:border-emerald-400 transition text-sm"
-                />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    required
+                    autoComplete={
+                      isLogin ? "current-password" : "new-password"
+                    }
+                    className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-12 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition"
+                  >
+                    {showPassword ? <FaEyeSlash /> : <FaEye />}
+                  </button>
+                </div>
               </div>
+
+              {isLogin && (
+                <div className="flex justify-end -mt-1">
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    disabled={loading}
+                    className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 disabled:opacity-50"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="group w-full h-12 flex items-center justify-center gap-3 rounded-xl bg-[#0b3022] hover:bg-emerald-800 text-white font-semibold text-sm transition-all duration-300 shadow-lg shadow-emerald-900/10 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {loading
+                  ? "Please wait..."
+                  : isLogin
+                    ? "Sign in to your account"
+                    : "Create your account"}
+
+                {!loading && (
+                  <FaArrowRight className="group-hover:translate-x-1 transition-transform" />
+                )}
+              </button>
+            </form>
+
+            {/* Divider */}
+            <div className="flex items-center gap-4 my-7">
+              <div className="flex-1 h-px bg-slate-200" />
+              <span className="text-[10px] font-bold tracking-[1.5px] text-slate-400">
+                OR CONTINUE WITH
+              </span>
+              <div className="flex-1 h-px bg-slate-200" />
             </div>
 
-            <div>
-              <label className="text-sm text-gray-300 mb-2 block">
-                Password
-              </label>
-
-              <div className="relative">
-                <FaLock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
-
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  required
-                  className="w-full bg-black/30 border border-white/10 rounded-xl py-3.5 pl-11 pr-12 outline-none focus:border-emerald-400 transition text-sm"
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-400"
-                >
-                  {showPassword ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-            </div>
-
-            {isLogin && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleForgotPassword}
-                  disabled={loading}
-                  className="text-sm text-emerald-400 hover:text-emerald-300"
-                >
-                  Forgot Password?
-                </button>
-              </div>
-            )}
-
+            {/* Google login */}
             <button
-              type="submit"
+              type="button"
+              onClick={handleGoogleLogin}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-3 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-bold py-3.5 rounded-xl transition shadow-lg shadow-emerald-500/10"
+              className="w-full h-12 flex items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 font-semibold text-sm transition-all disabled:opacity-60"
             >
-              {loading
-                ? "Please wait..."
-                : isLogin
-                  ? "Login to Account"
-                  : "Create Account"}
-
-              {!loading && <FaArrowRight />}
+              <FaGoogle className="text-[#4285F4] text-base" />
+              Continue with Google
             </button>
 
-          </form>
+            {/* Footer */}
+            <p className="text-center text-xs text-slate-400 leading-6 mt-8">
+              By continuing, you agree to our{" "}
+              <span className="text-emerald-700 font-semibold">
+                Terms of Service
+              </span>{" "}
+              and{" "}
+              <span className="text-emerald-700 font-semibold">
+                Privacy Policy
+              </span>.
+            </p>
 
-          {/* Divider */}
-          <div className="flex items-center gap-4 my-6">
-            <div className="flex-1 h-px bg-white/10" />
-            <span className="text-gray-500 text-xs">OR CONTINUE WITH</span>
-            <div className="flex-1 h-px bg-white/10" />
           </div>
-
-          {/* Google Login */}
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={loading}
-            className="w-full flex items-center justify-center gap-3 py-3.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 disabled:opacity-60 transition font-semibold text-sm"
-          >
-            <FaGoogle className="text-lg" />
-            Continue with Google
-          </button>
-
-        </div>
-
-        <p className="text-center text-gray-500 text-xs mt-6">
-          By continuing, you agree to Nexora AI's Terms of Service and Privacy Policy.
-        </p>
-
-      </motion.div>
+        </section>
+      </motion.main>
     </div>
   );
 };
