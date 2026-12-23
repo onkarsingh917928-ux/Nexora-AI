@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -35,6 +35,10 @@ const DashboardNavbar = () => {
   const isDailyProblem =
     location.pathname.includes("/dashboard/daily-problem");
 
+  useEffect(() => {
+    setProfileOpen(false);
+  }, [location.pathname]);
+
   const handleLogout = async () => {
     if (loggingOut) return;
 
@@ -64,17 +68,17 @@ const DashboardNavbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-emerald-100 bg-white/95 shadow-sm backdrop-blur-xl">
+    <header className="sticky top-0 z-30 w-full border-b border-emerald-100 bg-white/95 shadow-sm backdrop-blur-xl">
 
-      <div className="mx-auto flex min-h-[76px] max-w-[1600px] items-center justify-between gap-3 px-4 md:gap-4 md:px-8">
+      <div className="mx-auto flex min-h-[64px] md:min-h-[76px] max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-4 md:gap-4 md:px-8">
 
         {/* WORKSPACE TITLE */}
-        <div>
-          <p className="text-xs font-medium text-gray-400">
+        <div className="min-w-0">
+          <p className="text-[10px] sm:text-xs font-medium text-gray-400">
             Your workspace
           </p>
 
-          <h2 className="text-base font-bold text-gray-800 md:text-lg">
+          <h2 className="truncate text-sm sm:text-base font-bold text-gray-800 md:text-lg">
             {isDailyProblem ? "Daily Challenge" : "Dashboard"}
           </h2>
         </div>
@@ -109,17 +113,18 @@ const DashboardNavbar = () => {
         </nav>
 
         {/* USER SECTION */}
-        <div className="flex items-center gap-2 sm:gap-3 md:gap-5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 md:gap-5">
 
           {/* CREDITS */}
           <Link
             to="/dashboard/buy-credits"
-            className="hidden items-center gap-2 rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-2.5 transition hover:border-emerald-200 hover:bg-emerald-100 sm:flex md:px-4"
+            className="flex items-center gap-1.5 rounded-xl border border-emerald-100 bg-emerald-50 px-2.5 py-2 sm:gap-2 sm:px-3 md:px-4"
           >
             <BsCoin className="text-emerald-600" />
 
-            <span className="text-sm font-bold text-emerald-700">
-              {credits} Credits
+            <span className="text-xs sm:text-sm font-bold text-emerald-700">
+              {credits}
+              <span className="hidden sm:inline"> Credits</span>
             </span>
           </Link>
 
@@ -127,23 +132,23 @@ const DashboardNavbar = () => {
           <button
             type="button"
             aria-label="Notifications"
-            className="relative flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 transition hover:bg-emerald-50 hover:text-emerald-700"
+            className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 transition hover:bg-emerald-50 hover:text-emerald-700"
           >
-            <BsBell size={20} />
+            <BsBell size={19} />
           </button>
 
-          {/* PROFILE DROPDOWN */}
-          <div className="relative border-l border-gray-100 pl-3">
+          {/* PROFILE */}
+          <div className="relative border-l border-gray-100 pl-2 sm:pl-3">
 
             <button
               type="button"
               onClick={() => setProfileOpen((prev) => !prev)}
               aria-expanded={profileOpen}
               aria-label="Open profile menu"
-              className="flex items-center gap-2 rounded-xl p-1.5 transition hover:bg-emerald-50"
+              className="flex items-center gap-1.5 rounded-xl p-1 transition hover:bg-emerald-50 sm:gap-2 sm:p-1.5"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-teal-200 text-emerald-700 ring-2 ring-emerald-50">
-                <FaUserAstronaut size={19} />
+              <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-teal-200 text-emerald-700 ring-2 ring-emerald-50">
+                <FaUserAstronaut size={18} />
               </div>
 
               <div className="hidden text-left sm:block">
@@ -164,92 +169,99 @@ const DashboardNavbar = () => {
               />
             </button>
 
-            {/* DROPDOWN MENU */}
+            {/* PROFILE DROPDOWN */}
             {profileOpen && (
-              <div className="absolute right-0 top-full z-50 mt-3 w-60 overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-xl">
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setProfileOpen(false)}
+                />
 
-                <div className="border-b border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50/70 p-4">
+                <div className="absolute right-0 top-full z-50 mt-3 w-60 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-xl">
 
-                  <p className="truncate text-sm font-bold text-gray-800">
-                    {name}
-                  </p>
+                  <div className="border-b border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50/70 p-4">
 
-                  <p className="mt-1 text-xs text-gray-500">
-                    Your Nexora AI account
-                  </p>
+                    <p className="truncate text-sm font-bold text-gray-800">
+                      {name}
+                    </p>
 
-                  <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-emerald-700">
-                    <BsCoin />
-                    {credits} Credits available
-                  </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Your Nexora AI account
+                    </p>
 
+                    <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                      <BsCoin />
+                      {credits} Credits available
+                    </p>
+
+                  </div>
+
+                  <div className="p-2">
+
+                    <Link
+                      to="/dashboard"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-emerald-50 hover:text-emerald-700"
+                    >
+                      <BsPerson size={17} />
+                      My Dashboard
+                    </Link>
+
+                    <Link
+                      to="/dashboard/buy-credits"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-emerald-50 hover:text-emerald-700"
+                    >
+                      <BsCoin size={17} />
+                      Buy Credits
+                    </Link>
+
+                    <div className="my-2 border-t border-gray-100" />
+
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      disabled={loggingOut}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <BsBoxArrowRight size={17} />
+
+                      {loggingOut ? "Logging out..." : "Logout"}
+                    </button>
+
+                  </div>
                 </div>
-
-                <div className="p-2">
-
-                  <Link
-                    to="/dashboard"
-                    onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-emerald-50 hover:text-emerald-700"
-                  >
-                    <BsPerson size={17} />
-                    My Dashboard
-                  </Link>
-
-                  <Link
-                    to="/dashboard/buy-credits"
-                    onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-emerald-50 hover:text-emerald-700"
-                  >
-                    <BsCoin size={17} />
-                    Buy Credits
-                  </Link>
-
-                  <div className="my-2 border-t border-gray-100" />
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    disabled={loggingOut}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <BsBoxArrowRight size={17} />
-
-                    {loggingOut ? "Logging out..." : "Logout"}
-                  </button>
-
-                </div>
-              </div>
+              </>
             )}
 
           </div>
         </div>
       </div>
 
-      {/* MOBILE NAVIGATION */}
-      <div className="flex items-center gap-2 px-4 pb-3 lg:hidden">
+      {/* MOBILE QUICK NAVIGATION */}
+      <div className="flex items-center gap-2 px-3 pb-3 lg:hidden">
 
         <Link
           to="/dashboard"
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition ${
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
             !isDailyProblem
               ? "bg-emerald-50 text-emerald-700"
               : "bg-gray-50 text-gray-500"
           }`}
         >
-          <BsGrid />
+          <BsGrid size={15} />
           Dashboard
         </Link>
 
         <Link
           to="/dashboard/daily-problem"
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition ${
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
             isDailyProblem
               ? "bg-emerald-500 text-white"
               : "bg-gray-50 text-gray-500"
           }`}
         >
-          <BsCodeSlash />
+          <BsCodeSlash size={15} />
           Daily Problem
         </Link>
 

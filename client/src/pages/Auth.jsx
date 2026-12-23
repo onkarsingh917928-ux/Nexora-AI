@@ -1,7 +1,8 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux";
 
 import {
   signInWithPopup,
@@ -15,14 +16,17 @@ import {
 } from "firebase/auth";
 
 import axios from "axios";
-import { useDispatch } from "react-redux";
 
 import {
-  BsStars,
-  BsGoogle,
-  BsEye,
-  BsEyeSlash
-} from "react-icons/bs";
+  FaGoogle,
+  FaEye,
+  FaEyeSlash,
+  FaEnvelope,
+  FaLock,
+  FaUser,
+  FaArrowRight,
+  FaRobot
+} from "react-icons/fa";
 
 import { auth, provider } from "../firebase";
 import { ServerUrl } from "../config";
@@ -35,321 +39,265 @@ const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
-  const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: ""
-  });
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-
+  const resetMessages = () => {
     setError("");
     setSuccess("");
   };
 
-  // Send Firebase token to backend
-  const authenticateWithBackend = async (user, name = "") => {
+  const getFirebaseError = (error) => {
+    const code = error?.code;
+
+    const errors = {
+      "auth/invalid-email": "Please enter a valid email address.",
+      "auth/user-not-found": "No account found with this email.",
+      "auth/wrong-password": "Incorrect password.",
+      "auth/invalid-credential": "Invalid email or password.",
+      "auth/email-already-in-use": "This email is already registered.",
+      "auth/weak-password": "Password should be at least 6 characters.",
+      "auth/popup-closed-by-user": "Google login popup was closed.",
+      "auth/popup-blocked": "Popup blocked by browser. Please allow popups.",
+      "auth/network-request-failed": "Network error. Please try again.",
+      "auth/too-many-requests": "Too many attempts. Try again later."
+    };
+
+    return errors[code] || error.message || "Something went wrong.";
+  };
+
+  // Backend authentication
+  const authenticateWithBackend = async (user, userName = "") => {
     const idToken = await getIdToken(user, true);
+
+    console.log("Firebase ID Token Generated");
 
     const response = await axios.post(
       `${ServerUrl}/api/auth/google`,
       {
         idToken,
-        name: name || user.displayName || ""
+        name: userName || user.displayName || ""
       },
       {
         withCredentials: true
       }
     );
 
+    console.log("Backend Auth Status:", response.status);
+
     if (!response.data.success) {
       throw new Error(
-        response.data.message || "Authentication failed."
+        response.data.message || "Backend authentication failed."
       );
     }
 
     dispatch(setUserdata(response.data.user));
+
     navigate("/dashboard");
   };
 
-  // Google Authentication
-  const handleGoogleAuth = async () => {
-    try {
-      setGoogleLoading(true);
-      setError("");
-      setSuccess("");
+  // Google login
+  const handleGoogleLogin = async () => {
+    resetMessages();
+    setLoading(true);
 
+    try {
       const result = await signInWithPopup(auth, provider);
+
+      console.log("Google Firebase Login Successful");
 
       await authenticateWithBackend(result.user);
 
     } catch (err) {
-      console.error("Google Authentication Error:", err);
+      console.error("Google Login Error:", err);
 
       setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Google authentication failed."
+        err.response?.data?.message || getFirebaseError(err)
       );
-
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
-
-  // Email Login / Registration
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    try {
-      setLoading(true);
-      setError("");
-      setSuccess("");
-
-      const email = formData.email.trim().toLowerCase();
-      const password = formData.password;
-
-      if (!email || !password) {
-        setError("Please enter your email and password.");
-        return;
-      }
-
-      if (!isLogin && !formData.name.trim()) {
-        setError("Please enter your full name.");
-        return;
-      }
-
-      if (!isLogin) {
-        // Create Firebase account
-        const result = await createUserWithEmailAndPassword(
-          auth,
-          email,
-          password
-        );
-
-        // Save user's name in Firebase
-        await updateProfile(result.user, {
-          displayName: formData.name.trim()
-        });
-
-        // Send verification email
-        await sendEmailVerification(result.user);
-
-        // Sign out until email is verified
-        await signOut(auth);
-
-        setSuccess(
-          "Account created! Please check your email and verify your account before logging in."
-        );
-
-        setIsLogin(true);
-
-        setFormData({
-          name: "",
-          email,
-          password: ""
-        });
-
-      } else {
-        // Login with Firebase
-        const result = await signInWithEmailAndPassword(
-          auth,
-          email,
-          password
-        );
-
-        // Check email verification
-        if (!result.user.emailVerified) {
-          await sendEmailVerification(result.user);
-          await signOut(auth);
-
-          setError(
-            "Please verify your email first. A verification email has been sent again."
-          );
-
-          return;
-        }
-
-        // Authenticate with Express backend
-        await authenticateWithBackend(result.user);
-      }
-
-    } catch (err) {
-      console.error("Email Authentication Error:", err);
-
-      const errorMessages = {
-        "auth/email-already-in-use":
-          "This email is already registered. Please login.",
-
-        "auth/invalid-email":
-          "Please enter a valid email address.",
-
-        "auth/weak-password":
-          "Please choose a stronger password.",
-
-        "auth/invalid-credential":
-          "Incorrect email or password.",
-
-        "auth/user-not-found":
-          "No account found with this email.",
-
-        "auth/wrong-password":
-          "Incorrect password.",
-
-        "auth/too-many-requests":
-          "Too many attempts. Please try again later.",
-
-        "auth/network-request-failed":
-          "Network error. Please check your internet connection."
-      };
-
-      setError(
-        err.response?.data?.message ||
-        errorMessages[err.code] ||
-        err.message ||
-        "Something went wrong. Please try again."
-      );
-
     } finally {
       setLoading(false);
     }
   };
 
-  // Forgot Password
-  const handleForgotPassword = async () => {
+  // Email registration
+  const handleRegister = async (e) => {
+    e.preventDefault();
+
+    resetMessages();
+
+    if (!name.trim()) {
+      setError("Please enter your full name.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("Password must contain at least 6 characters.");
+      return;
+    }
+
+    setLoading(true);
+
     try {
-      setError("");
-      setSuccess("");
+      const result = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
 
-      const email = formData.email.trim().toLowerCase();
+      await updateProfile(result.user, {
+        displayName: name
+      });
 
-      if (!email) {
-        setError("Please enter your email address first.");
+      await sendEmailVerification(result.user);
+
+      await signOut(auth);
+
+      setSuccess(
+        "Verification email sent. Please verify your email and then login."
+      );
+
+      setIsLogin(true);
+      setPassword("");
+
+    } catch (err) {
+      console.error("Registration Error:", err);
+      setError(getFirebaseError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Email login
+  const handleLogin = async (e) => {
+    e.preventDefault();
+
+    resetMessages();
+    setLoading(true);
+
+    try {
+      const result = await signInWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
+
+      if (!result.user.emailVerified) {
+        await sendEmailVerification(result.user);
+        await signOut(auth);
+
+        setError(
+          "Please verify your email first. A new verification email has been sent."
+        );
+
         return;
       }
 
-      await sendPasswordResetEmail(auth, email);
-
-      setSuccess(
-        "Password reset email sent. Please check your inbox."
-      );
+      await authenticateWithBackend(result.user);
 
     } catch (err) {
-      console.error("Password Reset Error:", err);
+      console.error("Login Error:", err);
 
       setError(
-        err.code === "auth/user-not-found"
-          ? "No account found with this email."
-          : err.message || "Unable to send password reset email."
+        err.response?.data?.message || getFirebaseError(err)
       );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Forgot password
+  const handleForgotPassword = async () => {
+    resetMessages();
+
+    if (!email.trim()) {
+      setError("Please enter your email address first.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await sendPasswordResetEmail(auth, email);
+
+      setSuccess("Password reset link sent to your email.");
+
+    } catch (err) {
+      setError(getFirebaseError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    if (isLogin) {
+      handleLogin(e);
+    } else {
+      handleRegister(e);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#07110E] flex items-center justify-center px-5 py-12 relative overflow-hidden">
+    <div className="min-h-screen bg-[#07110e] text-white flex items-center justify-center px-4 py-10 relative overflow-hidden">
 
-      {/* Animated Background */}
-      <div className="absolute inset-0 pointer-events-none">
-
-        <motion.div
-          animate={{
-            x: [0, 50, 0],
-            y: [0, 40, 0]
-          }}
-          transition={{
-            duration: 12,
-            repeat: Infinity
-          }}
-          className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/20 rounded-full blur-[110px]"
-        />
-
-        <motion.div
-          animate={{
-            x: [0, -50, 0],
-            y: [0, -40, 0]
-          }}
-          transition={{
-            duration: 15,
-            repeat: Infinity
-          }}
-          className="absolute bottom-0 right-0 w-96 h-96 bg-teal-400/20 rounded-full blur-[110px]"
-        />
-
+      {/* Background */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute w-96 h-96 bg-emerald-500/10 rounded-full blur-[120px] -top-20 -left-20" />
+        <div className="absolute w-96 h-96 bg-green-500/10 rounded-full blur-[120px] -bottom-20 -right-20" />
       </div>
 
-      <div className="relative z-10 w-full max-w-md">
+      <motion.div
+        initial={{ opacity: 0, y: 25 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="relative z-10 w-full max-w-md"
+      >
 
-        {/* Nexora AI Logo */}
-        <Link
-          to="/"
-          className="flex justify-center items-center gap-3 mb-8"
-        >
-          <div className="w-14 h-14 bg-gradient-to-br from-emerald-400 to-emerald-600 text-white rounded-2xl shadow-lg shadow-emerald-500/20 flex items-center justify-center">
-            <BsStars size={30} />
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-400/20 mb-4">
+            <FaRobot className="text-3xl text-emerald-400" />
           </div>
 
-          <div>
-            <h1 className="text-3xl font-extrabold text-white tracking-tight">
-              Nexora <span className="text-emerald-400">AI</span>
-            </h1>
+          <h1 className="text-3xl font-bold tracking-tight">
+            Nexora <span className="text-emerald-400">AI</span>
+          </h1>
 
-            <p className="text-[10px] text-emerald-300/70 tracking-[3px] uppercase font-semibold">
-              Career. Reimagined.
-            </p>
-          </div>
-        </Link>
+          <p className="text-gray-400 mt-2 text-sm">
+            Your AI-powered placement preparation partner.
+          </p>
+        </div>
 
         {/* Auth Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-[#101C18]/95 backdrop-blur-xl border border-emerald-900/50 rounded-[28px] shadow-2xl shadow-black/30 p-7 sm:p-9"
-        >
+        <div className="bg-[#101d18] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl">
 
-          {/* Heading */}
-          <div className="text-center mb-7">
-
-            <div className="flex justify-center mb-4">
-              <div className="bg-emerald-500/10 text-emerald-400 p-3 rounded-2xl">
-                <BsStars size={28} />
-              </div>
-            </div>
-
-            <h2 className="text-3xl font-bold text-white">
+          <div className="mb-7">
+            <h2 className="text-2xl font-bold">
               {isLogin ? "Welcome Back!" : "Create Account"}
             </h2>
 
-            <p className="text-gray-400 mt-2 text-sm">
+            <p className="text-gray-400 text-sm mt-2">
               {isLogin
-                ? "Continue your career preparation journey."
-                : "Start building your future with Nexora AI."}
+                ? "Login to continue your learning journey."
+                : "Create your account and start preparing."}
             </p>
-
           </div>
 
-          {/* Login/Register Toggle */}
-          <div className="grid grid-cols-2 bg-[#07110E] p-1.5 rounded-xl mb-7">
-
+          {/* Login/Register Switch */}
+          <div className="grid grid-cols-2 bg-black/30 rounded-xl p-1 mb-6">
             <button
               type="button"
               onClick={() => {
                 setIsLogin(true);
-                setError("");
-                setSuccess("");
+                resetMessages();
               }}
-              className={`py-3 rounded-lg font-semibold transition ${
+              className={`py-2.5 rounded-lg text-sm font-semibold transition ${
                 isLogin
-                  ? "bg-emerald-500 text-[#07110E] shadow-md"
+                  ? "bg-emerald-500 text-black"
                   : "text-gray-400 hover:text-white"
               }`}
             >
@@ -360,185 +308,167 @@ const Auth = () => {
               type="button"
               onClick={() => {
                 setIsLogin(false);
-                setError("");
-                setSuccess("");
+                resetMessages();
               }}
-              className={`py-3 rounded-lg font-semibold transition ${
+              className={`py-2.5 rounded-lg text-sm font-semibold transition ${
                 !isLogin
-                  ? "bg-emerald-500 text-[#07110E] shadow-md"
+                  ? "bg-emerald-500 text-black"
                   : "text-gray-400 hover:text-white"
               }`}
             >
               Register
             </button>
-
           </div>
 
-          {/* Form */}
+          {/* Messages */}
           <AnimatePresence mode="wait">
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm"
+              >
+                {error}
+              </motion.div>
+            )}
 
-            <motion.form
-              key={isLogin ? "login" : "register"}
-              initial={{ opacity: 0, x: 15 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -15 }}
-              transition={{ duration: 0.2 }}
-              onSubmit={handleSubmit}
-              className="space-y-5"
-            >
+            {success && (
+              <motion.div
+                initial={{ opacity: 0, y: -5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm"
+              >
+                {success}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-              {!isLogin && (
-                <div>
-                  <label className="block text-sm font-semibold text-gray-300 mb-2">
-                    Full Name
-                  </label>
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
 
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    placeholder="Enter your full name"
-                    required
-                    className="w-full bg-[#07110E] border border-gray-700 text-white placeholder-gray-500 rounded-xl px-4 py-3.5 outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 transition"
-                  />
-                </div>
-              )}
-
+            {!isLogin && (
               <div>
-                <label className="block text-sm font-semibold text-gray-300 mb-2">
-                  Email Address
-                </label>
-
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  placeholder="you@example.com"
-                  required
-                  className="w-full bg-[#07110E] border border-gray-700 text-white placeholder-gray-500 rounded-xl px-4 py-3.5 outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 transition"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-300 mb-2">
-                  Password
+                <label className="text-sm text-gray-300 mb-2 block">
+                  Full Name
                 </label>
 
                 <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    placeholder="Enter your password"
-                    required
-                    minLength={6}
-                    className="w-full bg-[#07110E] border border-gray-700 text-white placeholder-gray-500 rounded-xl px-4 py-3.5 pr-12 outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 transition"
-                  />
+                  <FaUser className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
 
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-400"
-                  >
-                    {showPassword ? <BsEyeSlash /> : <BsEye />}
-                  </button>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter your name"
+                    required
+                    className="w-full bg-black/30 border border-white/10 rounded-xl py-3.5 pl-11 pr-4 outline-none focus:border-emerald-400 transition text-sm"
+                  />
                 </div>
               </div>
+            )}
 
-              {isLogin && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleForgotPassword}
-                    className="text-sm font-semibold text-emerald-400 hover:text-emerald-300"
-                  >
-                    Forgot Password?
-                  </button>
-                </div>
-              )}
+            <div>
+              <label className="text-sm text-gray-300 mb-2 block">
+                Email Address
+              </label>
 
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                type="submit"
-                disabled={loading}
-                className="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 text-[#07110E] font-bold shadow-lg shadow-emerald-500/20 disabled:opacity-60 transition"
-              >
-                {loading
-                  ? "Please wait..."
-                  : isLogin
-                    ? "Login to Your Account"
-                    : "Create My Account"}
-              </motion.button>
+              <div className="relative">
+                <FaEnvelope className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
 
-            </motion.form>
-
-          </AnimatePresence>
-
-          {/* Error Message */}
-          {error && (
-            <div className="mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-              {error}
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  required
+                  className="w-full bg-black/30 border border-white/10 rounded-xl py-3.5 pl-11 pr-4 outline-none focus:border-emerald-400 transition text-sm"
+                />
+              </div>
             </div>
-          )}
 
-          {/* Success Message */}
-          {success && (
-            <div className="mt-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm">
-              {success}
+            <div>
+              <label className="text-sm text-gray-300 mb-2 block">
+                Password
+              </label>
+
+              <div className="relative">
+                <FaLock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                  className="w-full bg-black/30 border border-white/10 rounded-xl py-3.5 pl-11 pr-12 outline-none focus:border-emerald-400 transition text-sm"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-400"
+                >
+                  {showPassword ? <FaEyeSlash /> : <FaEye />}
+                </button>
+              </div>
             </div>
-          )}
+
+            {isLogin && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={loading}
+                  className="text-sm text-emerald-400 hover:text-emerald-300"
+                >
+                  Forgot Password?
+                </button>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-3 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-bold py-3.5 rounded-xl transition shadow-lg shadow-emerald-500/10"
+            >
+              {loading
+                ? "Please wait..."
+                : isLogin
+                  ? "Login to Account"
+                  : "Create Account"}
+
+              {!loading && <FaArrowRight />}
+            </button>
+
+          </form>
 
           {/* Divider */}
           <div className="flex items-center gap-4 my-6">
-            <div className="flex-1 h-px bg-gray-700" />
-            <span className="text-sm text-gray-500">OR</span>
-            <div className="flex-1 h-px bg-gray-700" />
+            <div className="flex-1 h-px bg-white/10" />
+            <span className="text-gray-500 text-xs">OR CONTINUE WITH</span>
+            <div className="flex-1 h-px bg-white/10" />
           </div>
 
-          {/* Google Authentication */}
+          {/* Google Login */}
           <button
             type="button"
-            onClick={handleGoogleAuth}
-            disabled={googleLoading || loading}
-            className="w-full border border-gray-700 rounded-xl py-3.5 flex justify-center items-center gap-3 font-semibold text-gray-200 hover:bg-white/5 transition disabled:opacity-60"
+            onClick={handleGoogleLogin}
+            disabled={loading}
+            className="w-full flex items-center justify-center gap-3 py-3.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 disabled:opacity-60 transition font-semibold text-sm"
           >
-            <BsGoogle className="text-red-400 text-xl" />
-
-            {googleLoading
-              ? "Connecting..."
-              : "Continue with Google"}
+            <FaGoogle className="text-lg" />
+            Continue with Google
           </button>
 
-          {/* Bottom Toggle */}
-          <p className="text-center text-sm text-gray-400 mt-7">
-            {isLogin
-              ? "Don't have an account?"
-              : "Already have an account?"}
+        </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setIsLogin(!isLogin);
-                setError("");
-                setSuccess("");
-              }}
-              className="ml-1 text-emerald-400 font-bold hover:underline"
-            >
-              {isLogin ? "Register" : "Login"}
-            </button>
-          </p>
-
-        </motion.div>
-
-        <p className="text-center text-xs text-gray-500 mt-6">
-          © 2026 Nexora AI. All rights reserved.
+        <p className="text-center text-gray-500 text-xs mt-6">
+          By continuing, you agree to Nexora AI's Terms of Service and Privacy Policy.
         </p>
 
-      </div>
+      </motion.div>
     </div>
   );
 };
