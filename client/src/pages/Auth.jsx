@@ -29,8 +29,6 @@ import {
   FaGraduationCap
 } from "react-icons/fa";
 
-import { BsStars } from "react-icons/bs";
-
 import { auth, provider } from "../firebase";
 import { ServerUrl } from "../config";
 import { setUserdata } from "../redux/userSlice";
@@ -55,6 +53,7 @@ const Auth = () => {
     setSuccess("");
   };
 
+  // Firebase error messages
   const getFirebaseError = (error) => {
     const errors = {
       "auth/invalid-email": "Please enter a valid email address.",
@@ -107,7 +106,10 @@ const Auth = () => {
       await authenticateWithBackend(result.user);
     } catch (err) {
       console.error("Google Login Error:", err);
-      setError(err.response?.data?.message || getFirebaseError(err));
+
+      setError(
+        err.response?.data?.message || getFirebaseError(err)
+      );
     } finally {
       setLoading(false);
     }
@@ -150,6 +152,7 @@ const Auth = () => {
 
       setIsLogin(true);
       setPassword("");
+
     } catch (err) {
       console.error("Registration Error:", err);
       setError(getFirebaseError(err));
@@ -178,13 +181,18 @@ const Auth = () => {
         setError(
           "Please verify your email first. A new verification email has been sent."
         );
+
         return;
       }
 
       await authenticateWithBackend(result.user);
+
     } catch (err) {
       console.error("Login Error:", err);
-      setError(err.response?.data?.message || getFirebaseError(err));
+
+      setError(
+        err.response?.data?.message || getFirebaseError(err)
+      );
     } finally {
       setLoading(false);
     }
@@ -204,6 +212,7 @@ const Auth = () => {
     try {
       await sendPasswordResetEmail(auth, email);
       setSuccess("Password reset link sent to your email.");
+
     } catch (err) {
       setError(getFirebaseError(err));
     } finally {
@@ -232,7 +241,9 @@ const Auth = () => {
       {/* Background decoration */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <div className="absolute -top-40 -left-40 w-[500px] h-[500px] rounded-full bg-emerald-500/10 blur-[130px]" />
+
         <div className="absolute -bottom-40 -right-40 w-[500px] h-[500px] rounded-full bg-green-400/10 blur-[130px]" />
+
         <div className="absolute inset-0 opacity-[0.035] bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:24px_24px]" />
       </div>
 
@@ -247,38 +258,47 @@ const Auth = () => {
         <section className="hidden lg:flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-[#0b3022] via-[#0b241b] to-[#07170f] p-12 text-white">
 
           <div className="absolute -right-32 top-32 w-80 h-80 rounded-full border border-emerald-400/10" />
+
           <div className="absolute -right-20 top-44 w-56 h-56 rounded-full border border-emerald-400/10" />
+
           <div className="absolute bottom-20 -left-24 w-72 h-72 rounded-full bg-emerald-400/10 blur-[90px]" />
 
-          {/* Brand */}
+          {/* Original Nexora AI Logo */}
           <div className="relative z-10 flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-              <span className="text-[#082017] text-2xl font-black">N</span>
-              <BsStars className="text-[#082017] text-xs -ml-1 mt-[-17px]" />
+
+            <img
+              src="/nexora-logo.png"
+              alt="Nexora AI Logo"
+              className="h-12 w-12 rounded-xl object-cover shadow-lg shadow-emerald-500/20"
+            />
+
+            <div className="flex flex-col">
+              <span className="text-2xl font-extrabold tracking-tight leading-none">
+                Nexora <span className="text-emerald-400">AI</span>
+              </span>
+
+              <span className="mt-1 text-[9px] font-semibold uppercase tracking-[2px] text-emerald-100/50">
+                Career. Reimagined.
+              </span>
             </div>
 
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight">
-                Nexora <span className="text-emerald-400">AI</span>
-              </h1>
-              <p className="text-[10px] tracking-[3px] uppercase text-emerald-100/50">
-                Career. Reimagined.
-              </p>
-            </div>
           </div>
 
           {/* Main content */}
           <div className="relative z-10 max-w-md py-12">
+
             <div className="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 text-emerald-300 text-xs font-semibold mb-7">
-              <BsStars />
+              <span>✦</span>
               YOUR CAREER JOURNEY STARTS HERE
             </div>
 
             <h2 className="text-[42px] leading-[1.18] font-bold tracking-tight">
               Unlock Your
+
               <span className="block text-emerald-400">
                 Potential.
               </span>
+
               Shape Your Future.
             </h2>
 
@@ -288,53 +308,71 @@ const Auth = () => {
             </p>
 
             <div className="mt-10 space-y-4">
+
               {features.map((feature) => (
-                <div key={feature} className="flex items-center gap-3">
+                <div
+                  key={feature}
+                  className="flex items-center gap-3"
+                >
                   <div className="w-6 h-6 flex items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
                     <FaCheckCircle className="text-xs" />
                   </div>
-                  <span className="text-sm text-white/80">{feature}</span>
+
+                  <span className="text-sm text-white/80">
+                    {feature}
+                  </span>
                 </div>
               ))}
+
             </div>
           </div>
 
           {/* Bottom */}
           <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-6">
+
             <p className="text-xs text-white/40">
               Intelligence. Innovation.
             </p>
+
             <div className="flex items-center gap-2 text-xs text-emerald-300/70">
               <FaGraduationCap />
               Build your future
             </div>
+
           </div>
         </section>
 
         {/* RIGHT AUTH PANEL */}
         <section className="flex flex-col justify-center bg-white px-6 py-10 sm:px-12 lg:px-14">
 
-          {/* Mobile brand */}
+          {/* Mobile Original Nexora AI Logo */}
           <div className="flex lg:hidden items-center justify-center gap-3 mb-9">
-            <div className="w-11 h-11 rounded-xl bg-[#0b3022] flex items-center justify-center">
-              <span className="text-emerald-400 text-2xl font-black">N</span>
-            </div>
+
+            <img
+              src="/nexora-logo.png"
+              alt="Nexora AI Logo"
+              className="h-11 w-11 rounded-xl object-cover shadow-md"
+            />
+
             <div>
               <h1 className="text-2xl font-extrabold text-[#0b3022]">
                 Nexora <span className="text-emerald-600">AI</span>
               </h1>
+
               <p className="text-[10px] tracking-[2px] uppercase text-slate-400">
                 Career. Reimagined.
               </p>
             </div>
+
           </div>
 
           <div className="w-full max-w-md mx-auto">
 
             {/* Heading */}
             <div className="mb-8">
+
               <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-5">
-                <BsStars className="text-xl" />
+                <span className="text-2xl">✦</span>
               </div>
 
               <h2 className="text-3xl font-bold tracking-tight text-slate-900">
@@ -346,10 +384,12 @@ const Auth = () => {
                   ? "Enter your details to continue your journey."
                   : "Join Nexora AI and take the next step in your career."}
               </p>
+
             </div>
 
             {/* Login / Register tabs */}
             <div className="grid grid-cols-2 p-1.5 bg-slate-100 rounded-xl mb-7">
+
               <button
                 type="button"
                 onClick={() => {
@@ -379,10 +419,12 @@ const Auth = () => {
               >
                 Register
               </button>
+
             </div>
 
             {/* Messages */}
             <AnimatePresence mode="wait">
+
               {error && (
                 <motion.div
                   initial={{ opacity: 0, y: -6 }}
@@ -404,18 +446,25 @@ const Auth = () => {
                   {success}
                 </motion.div>
               )}
+
             </AnimatePresence>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form
+              onSubmit={handleSubmit}
+              className="space-y-5"
+            >
 
+              {/* Full name */}
               {!isLogin && (
                 <div>
+
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Full name
                   </label>
 
                   <div className="relative">
+
                     <FaUser className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
 
                     <input
@@ -427,16 +476,20 @@ const Auth = () => {
                       autoComplete="name"
                       className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                     />
+
                   </div>
                 </div>
               )}
 
+              {/* Email */}
               <div>
+
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Email address
                 </label>
 
                 <div className="relative">
+
                   <FaEnvelope className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
 
                   <input
@@ -448,15 +501,19 @@ const Auth = () => {
                     autoComplete="email"
                     className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                   />
+
                 </div>
               </div>
 
+              {/* Password */}
               <div>
+
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Password
                 </label>
 
                 <div className="relative">
+
                   <FaLock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
 
                   <input
@@ -474,16 +531,21 @@ const Auth = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition"
                   >
                     {showPassword ? <FaEyeSlash /> : <FaEye />}
                   </button>
+
                 </div>
               </div>
 
+              {/* Forgot password */}
               {isLogin && (
                 <div className="flex justify-end -mt-1">
+
                   <button
                     type="button"
                     onClick={handleForgotPassword}
@@ -492,14 +554,17 @@ const Auth = () => {
                   >
                     Forgot password?
                   </button>
+
                 </div>
               )}
 
+              {/* Submit */}
               <button
                 type="submit"
                 disabled={loading}
                 className="group w-full h-12 flex items-center justify-center gap-3 rounded-xl bg-[#0b3022] hover:bg-emerald-800 text-white font-semibold text-sm transition-all duration-300 shadow-lg shadow-emerald-900/10 disabled:opacity-60 disabled:cursor-not-allowed"
               >
+
                 {loading
                   ? "Please wait..."
                   : isLogin
@@ -509,16 +574,22 @@ const Auth = () => {
                 {!loading && (
                   <FaArrowRight className="group-hover:translate-x-1 transition-transform" />
                 )}
+
               </button>
+
             </form>
 
             {/* Divider */}
             <div className="flex items-center gap-4 my-7">
+
               <div className="flex-1 h-px bg-slate-200" />
+
               <span className="text-[10px] font-bold tracking-[1.5px] text-slate-400">
                 OR CONTINUE WITH
               </span>
+
               <div className="flex-1 h-px bg-slate-200" />
+
             </div>
 
             {/* Google login */}
@@ -528,8 +599,11 @@ const Auth = () => {
               disabled={loading}
               className="w-full h-12 flex items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 font-semibold text-sm transition-all disabled:opacity-60"
             >
+
               <FaGoogle className="text-[#4285F4] text-base" />
+
               Continue with Google
+
             </button>
 
             {/* Footer */}
@@ -546,6 +620,7 @@ const Auth = () => {
 
           </div>
         </section>
+
       </motion.main>
     </div>
   );
