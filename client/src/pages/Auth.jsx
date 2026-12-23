@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
@@ -48,13 +48,13 @@ const Auth = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const resetMessages = () => {
+  const resetMessages = useCallback(() => {
     setError("");
     setSuccess("");
-  };
+  }, []);
 
   // Firebase error messages
-  const getFirebaseError = (error) => {
+  const getFirebaseError = (err) => {
     const errors = {
       "auth/invalid-email": "Please enter a valid email address.",
       "auth/user-not-found": "No account found with this email.",
@@ -65,15 +65,16 @@ const Auth = () => {
       "auth/popup-closed-by-user": "Google login popup was closed.",
       "auth/popup-blocked": "Popup blocked. Please allow popups.",
       "auth/network-request-failed": "Network error. Please try again.",
-      "auth/too-many-requests": "Too many attempts. Try again later."
+      "auth/too-many-requests": "Too many attempts. Try again later.",
+      "auth/user-disabled": "This account has been disabled."
     };
 
-    return errors[error?.code] || error.message || "Something went wrong.";
+    return errors[err?.code] || err?.message || "Something went wrong.";
   };
 
   // Backend authentication
   const authenticateWithBackend = async (user, userName = "") => {
-    const idToken = await getIdToken(user, true);
+    const idToken = await getIdToken(user);
 
     const response = await axios.post(
       `${ServerUrl}/api/auth/google`,
@@ -82,7 +83,8 @@ const Auth = () => {
         name: userName || user.displayName || ""
       },
       {
-        withCredentials: true
+        withCredentials: true,
+        timeout: 20000
       }
     );
 
@@ -93,16 +95,20 @@ const Auth = () => {
     }
 
     dispatch(setUserdata(response.data.user));
-    navigate("/dashboard");
+
+    navigate("/dashboard", { replace: true });
   };
 
   // Google login
   const handleGoogleLogin = async () => {
+    if (loading) return;
+
     resetMessages();
     setLoading(true);
 
     try {
       const result = await signInWithPopup(auth, provider);
+
       await authenticateWithBackend(result.user);
     } catch (err) {
       console.error("Google Login Error:", err);
@@ -118,6 +124,9 @@ const Auth = () => {
   // Email registration
   const handleRegister = async (e) => {
     e.preventDefault();
+
+    if (loading) return;
+
     resetMessages();
 
     if (!name.trim()) {
@@ -135,12 +144,12 @@ const Auth = () => {
     try {
       const result = await createUserWithEmailAndPassword(
         auth,
-        email,
+        email.trim(),
         password
       );
 
       await updateProfile(result.user, {
-        displayName: name
+        displayName: name.trim()
       });
 
       await sendEmailVerification(result.user);
@@ -152,7 +161,6 @@ const Auth = () => {
 
       setIsLogin(true);
       setPassword("");
-
     } catch (err) {
       console.error("Registration Error:", err);
       setError(getFirebaseError(err));
@@ -164,13 +172,16 @@ const Auth = () => {
   // Email login
   const handleLogin = async (e) => {
     e.preventDefault();
+
+    if (loading) return;
+
     resetMessages();
     setLoading(true);
 
     try {
       const result = await signInWithEmailAndPassword(
         auth,
-        email,
+        email.trim(),
         password
       );
 
@@ -186,7 +197,6 @@ const Auth = () => {
       }
 
       await authenticateWithBackend(result.user);
-
     } catch (err) {
       console.error("Login Error:", err);
 
@@ -200,6 +210,8 @@ const Auth = () => {
 
   // Forgot password
   const handleForgotPassword = async () => {
+    if (loading) return;
+
     resetMessages();
 
     if (!email.trim()) {
@@ -210,21 +222,27 @@ const Auth = () => {
     setLoading(true);
 
     try {
-      await sendPasswordResetEmail(auth, email);
-      setSuccess("Password reset link sent to your email.");
+      await sendPasswordResetEmail(auth, email.trim());
 
+      setSuccess("Password reset link sent to your email.");
     } catch (err) {
+      console.error("Password Reset Error:", err);
       setError(getFirebaseError(err));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSubmit = (e) => {
+  // Form submit
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (loading) return;
+
     if (isLogin) {
-      handleLogin(e);
+      await handleLogin(e);
     } else {
-      handleRegister(e);
+      await handleRegister(e);
     }
   };
 
@@ -263,12 +281,13 @@ const Auth = () => {
 
           <div className="absolute bottom-20 -left-24 w-72 h-72 rounded-full bg-emerald-400/10 blur-[90px]" />
 
-          {/* Original Nexora AI Logo */}
+          {/* Nexora AI Logo */}
           <div className="relative z-10 flex items-center gap-3">
-
             <img
               src="/nexora-logo.png"
               alt="Nexora AI Logo"
+              width="48"
+              height="48"
               className="h-12 w-12 rounded-xl object-cover shadow-lg shadow-emerald-500/20"
             />
 
@@ -281,12 +300,10 @@ const Auth = () => {
                 Career. Reimagined.
               </span>
             </div>
-
           </div>
 
           {/* Main content */}
           <div className="relative z-10 max-w-md py-12">
-
             <div className="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 text-emerald-300 text-xs font-semibold mb-7">
               <span>✦</span>
               YOUR CAREER JOURNEY STARTS HERE
@@ -294,11 +311,9 @@ const Auth = () => {
 
             <h2 className="text-[42px] leading-[1.18] font-bold tracking-tight">
               Unlock Your
-
               <span className="block text-emerald-400">
                 Potential.
               </span>
-
               Shape Your Future.
             </h2>
 
@@ -308,7 +323,6 @@ const Auth = () => {
             </p>
 
             <div className="mt-10 space-y-4">
-
               {features.map((feature) => (
                 <div
                   key={feature}
@@ -323,13 +337,11 @@ const Auth = () => {
                   </span>
                 </div>
               ))}
-
             </div>
           </div>
 
           {/* Bottom */}
           <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-6">
-
             <p className="text-xs text-white/40">
               Intelligence. Innovation.
             </p>
@@ -338,19 +350,19 @@ const Auth = () => {
               <FaGraduationCap />
               Build your future
             </div>
-
           </div>
         </section>
 
         {/* RIGHT AUTH PANEL */}
         <section className="flex flex-col justify-center bg-white px-6 py-10 sm:px-12 lg:px-14">
 
-          {/* Mobile Original Nexora AI Logo */}
+          {/* Mobile Logo */}
           <div className="flex lg:hidden items-center justify-center gap-3 mb-9">
-
             <img
               src="/nexora-logo.png"
               alt="Nexora AI Logo"
+              width="44"
+              height="44"
               className="h-11 w-11 rounded-xl object-cover shadow-md"
             />
 
@@ -363,14 +375,12 @@ const Auth = () => {
                 Career. Reimagined.
               </p>
             </div>
-
           </div>
 
           <div className="w-full max-w-md mx-auto">
 
             {/* Heading */}
             <div className="mb-8">
-
               <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-5">
                 <span className="text-2xl">✦</span>
               </div>
@@ -384,18 +394,17 @@ const Auth = () => {
                   ? "Enter your details to continue your journey."
                   : "Join Nexora AI and take the next step in your career."}
               </p>
-
             </div>
 
             {/* Login / Register tabs */}
             <div className="grid grid-cols-2 p-1.5 bg-slate-100 rounded-xl mb-7">
-
               <button
                 type="button"
                 onClick={() => {
                   setIsLogin(true);
                   resetMessages();
                 }}
+                disabled={loading}
                 className={`py-3 rounded-lg text-sm font-semibold transition-all ${
                   isLogin
                     ? "bg-white text-emerald-700 shadow-sm"
@@ -411,6 +420,7 @@ const Auth = () => {
                   setIsLogin(false);
                   resetMessages();
                 }}
+                disabled={loading}
                 className={`py-3 rounded-lg text-sm font-semibold transition-all ${
                   !isLogin
                     ? "bg-white text-emerald-700 shadow-sm"
@@ -419,18 +429,17 @@ const Auth = () => {
               >
                 Register
               </button>
-
             </div>
 
             {/* Messages */}
             <AnimatePresence mode="wait">
-
               {error && (
                 <motion.div
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
+                  role="alert"
                 >
                   {error}
                 </motion.div>
@@ -442,29 +451,24 @@ const Auth = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+                  role="status"
                 >
                   {success}
                 </motion.div>
               )}
-
             </AnimatePresence>
 
             {/* Form */}
-            <form
-              onSubmit={handleSubmit}
-              className="space-y-5"
-            >
+            <form onSubmit={handleSubmit} className="space-y-5">
 
               {/* Full name */}
               {!isLogin && (
                 <div>
-
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Full name
                   </label>
 
                   <div className="relative">
-
                     <FaUser className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
 
                     <input
@@ -474,22 +478,20 @@ const Auth = () => {
                       placeholder="Enter your full name"
                       required
                       autoComplete="name"
+                      disabled={loading}
                       className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                     />
-
                   </div>
                 </div>
               )}
 
               {/* Email */}
               <div>
-
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Email address
                 </label>
 
                 <div className="relative">
-
                   <FaEnvelope className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
 
                   <input
@@ -499,21 +501,19 @@ const Auth = () => {
                     placeholder="you@example.com"
                     required
                     autoComplete="email"
+                    disabled={loading}
                     className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                   />
-
                 </div>
               </div>
 
               {/* Password */}
               <div>
-
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Password
                 </label>
 
                 <div className="relative">
-
                   <FaLock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
 
                   <input
@@ -525,12 +525,13 @@ const Auth = () => {
                     autoComplete={
                       isLogin ? "current-password" : "new-password"
                     }
+                    disabled={loading}
                     className="w-full h-12 rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-12 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
@@ -538,14 +539,12 @@ const Auth = () => {
                   >
                     {showPassword ? <FaEyeSlash /> : <FaEye />}
                   </button>
-
                 </div>
               </div>
 
               {/* Forgot password */}
               {isLogin && (
                 <div className="flex justify-end -mt-1">
-
                   <button
                     type="button"
                     onClick={handleForgotPassword}
@@ -554,7 +553,6 @@ const Auth = () => {
                   >
                     Forgot password?
                   </button>
-
                 </div>
               )}
 
@@ -564,7 +562,6 @@ const Auth = () => {
                 disabled={loading}
                 className="group w-full h-12 flex items-center justify-center gap-3 rounded-xl bg-[#0b3022] hover:bg-emerald-800 text-white font-semibold text-sm transition-all duration-300 shadow-lg shadow-emerald-900/10 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-
                 {loading
                   ? "Please wait..."
                   : isLogin
@@ -574,14 +571,11 @@ const Auth = () => {
                 {!loading && (
                   <FaArrowRight className="group-hover:translate-x-1 transition-transform" />
                 )}
-
               </button>
-
             </form>
 
             {/* Divider */}
             <div className="flex items-center gap-4 my-7">
-
               <div className="flex-1 h-px bg-slate-200" />
 
               <span className="text-[10px] font-bold tracking-[1.5px] text-slate-400">
@@ -589,7 +583,6 @@ const Auth = () => {
               </span>
 
               <div className="flex-1 h-px bg-slate-200" />
-
             </div>
 
             {/* Google login */}
@@ -599,11 +592,8 @@ const Auth = () => {
               disabled={loading}
               className="w-full h-12 flex items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 font-semibold text-sm transition-all disabled:opacity-60"
             >
-
               <FaGoogle className="text-[#4285F4] text-base" />
-
               Continue with Google
-
             </button>
 
             {/* Footer */}
@@ -617,10 +607,8 @@ const Auth = () => {
                 Privacy Policy
               </span>.
             </p>
-
           </div>
         </section>
-
       </motion.main>
     </div>
   );

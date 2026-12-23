@@ -1,5 +1,5 @@
 
-import React from "react";
+import React, { memo } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 
@@ -17,7 +17,8 @@ import {
   BsBook
 } from "react-icons/bs";
 
-const features = [
+// Static feature data
+const FEATURES = [
   {
     icon: BsMicFill,
     title: "AI Mock Interviews",
@@ -62,7 +63,7 @@ const features = [
   }
 ];
 
-const steps = [
+const STEPS = [
   {
     number: "01",
     title: "Create Your Account",
@@ -83,29 +84,142 @@ const steps = [
   }
 ];
 
-const BrandLogo = ({ footer = false }) => (
+const PREVIEW_ITEMS = [
+  {
+    icon: BsMicFill,
+    title: "Mock Interviews",
+    desc: "Practice with AI",
+    color: "text-emerald-400"
+  },
+  {
+    icon: BsCodeSlash,
+    title: "DSA Practice",
+    desc: "Improve coding skills",
+    color: "text-violet-400"
+  },
+  {
+    icon: BsFileEarmarkPerson,
+    title: "Resume Review",
+    desc: "Improve your profile",
+    color: "text-orange-400"
+  },
+  {
+    icon: BsGraphUpArrow,
+    title: "Analytics",
+    desc: "Track your growth",
+    color: "text-teal-400"
+  }
+];
+
+// Reusable brand logo
+const BrandLogo = memo(({ footer = false }) => (
   <Link to="/" className="inline-flex items-center gap-3 group">
-    <div className={`relative flex items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 shadow-lg shadow-emerald-900/10 transition group-hover:scale-105 ${
-      footer ? "h-11 w-11" : "h-12 w-12"
-    }`}>
+    <div
+      className={`relative flex items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 shadow-lg shadow-emerald-900/10 transition group-hover:scale-105 ${
+        footer ? "h-11 w-11" : "h-12 w-12"
+      }`}
+    >
       <span className="text-2xl font-black tracking-tighter text-white">
         N
       </span>
-      <BsStars className="absolute -right-1 -top-1 rounded-full bg-white p-0.5 text-emerald-500" size={15} />
+
+      <BsStars
+        className="absolute -right-1 -top-1 rounded-full bg-white p-0.5 text-emerald-500"
+        size={15}
+      />
     </div>
 
     <div className="text-left">
-      <h2 className={`font-extrabold tracking-tight ${
-        footer ? "text-xl" : "text-2xl"
-      } text-gray-900`}>
+      <h2
+        className={`font-extrabold tracking-tight ${
+          footer ? "text-xl" : "text-2xl"
+        } text-gray-900`}
+      >
         Nexora <span className="text-emerald-600">AI</span>
       </h2>
+
       <p className="text-[9px] font-semibold uppercase tracking-[2px] text-gray-400">
         Intelligence. Innovation.
       </p>
     </div>
   </Link>
-);
+));
+
+BrandLogo.displayName = "BrandLogo";
+
+// Reusable preview card
+const PreviewCard = memo(({ item }) => {
+  const Icon = item.icon;
+
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3.5 transition hover:border-emerald-400/30 hover:bg-white/[0.06]">
+      <Icon size={20} className={item.color} />
+
+      <h4 className="mt-3 text-sm font-bold text-white">
+        {item.title}
+      </h4>
+
+      <p className="mt-1 text-xs text-gray-400">
+        {item.desc}
+      </p>
+    </div>
+  );
+});
+
+PreviewCard.displayName = "PreviewCard";
+
+// Feature card
+const FeatureCard = memo(({ feature }) => {
+  const Icon = feature.icon;
+
+  return (
+    <div className="group rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-2 hover:border-emerald-200 hover:shadow-xl hover:shadow-emerald-900/5">
+      <div
+        className={`flex h-12 w-12 items-center justify-center rounded-xl ${feature.color} transition group-hover:scale-110`}
+      >
+        <Icon size={22} />
+      </div>
+
+      <h3 className="mt-5 text-base font-bold text-gray-900">
+        {feature.title}
+      </h3>
+
+      <p className="mt-2 text-sm leading-6 text-gray-500">
+        {feature.description}
+      </p>
+
+      <div className="mt-4 flex items-center gap-2 text-xs font-bold text-emerald-700">
+        Explore platform
+        <BsArrowRight className="transition group-hover:translate-x-1" />
+      </div>
+    </div>
+  );
+});
+
+FeatureCard.displayName = "FeatureCard";
+
+// How it works card
+const StepCard = memo(({ step, isLast }) => (
+  <div className="relative rounded-2xl border border-emerald-100 bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+    <span className="text-4xl font-black text-emerald-100">
+      {step.number}
+    </span>
+
+    <h3 className="mt-4 text-lg font-bold text-gray-900">
+      {step.title}
+    </h3>
+
+    <p className="mt-2 text-sm leading-6 text-gray-500">
+      {step.description}
+    </p>
+
+    {!isLast && (
+      <BsArrowRight className="absolute -right-6 top-1/2 hidden text-2xl text-emerald-400 md:block" />
+    )}
+  </div>
+));
+
+StepCard.displayName = "StepCard";
 
 const Home = () => {
   return (
@@ -114,7 +228,6 @@ const Home = () => {
 
       {/* HERO SECTION */}
       <section className="relative isolate overflow-hidden bg-[#07110E] text-white">
-
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute -right-20 -top-20 h-96 w-96 rounded-full bg-emerald-500/15 blur-[100px]" />
           <div className="absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-teal-500/10 blur-[100px]" />
@@ -140,9 +253,11 @@ const Home = () => {
 
             <h1 className="max-w-2xl text-[2.5rem] font-bold leading-[1.15] tracking-tight sm:text-5xl lg:text-[3.8rem]">
               Prepare Smarter.
+
               <span className="mt-2 block bg-gradient-to-r from-emerald-300 via-green-400 to-teal-300 bg-clip-text text-transparent">
                 Interview Better.
               </span>
+
               <span className="mt-2 block text-white">
                 Get Placed.
               </span>
@@ -187,11 +302,9 @@ const Home = () => {
 
           {/* DASHBOARD PREVIEW */}
           <div className="relative mx-auto w-full max-w-md lg:max-w-lg">
-
             <div className="absolute inset-8 rounded-full bg-emerald-400/20 blur-[90px]" />
 
             <div className="relative rounded-[2rem] border border-white/10 bg-[#101C17]/95 p-5 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-6">
-
               <div className="flex items-center justify-between border-b border-white/10 pb-5">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600">
@@ -202,6 +315,7 @@ const Home = () => {
                     <p className="text-xs font-bold tracking-wide text-emerald-400">
                       NEXORA AI
                     </p>
+
                     <h3 className="mt-1 text-base font-bold text-white">
                       Your Preparation Hub
                     </h3>
@@ -219,6 +333,7 @@ const Home = () => {
                     <p className="text-xs text-emerald-100">
                       Ready to improve?
                     </p>
+
                     <h3 className="mt-1 text-lg font-bold">
                       Start Practicing
                     </h3>
@@ -237,51 +352,9 @@ const Home = () => {
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
-                {[
-                  {
-                    icon: BsMicFill,
-                    title: "Mock Interviews",
-                    desc: "Practice with AI",
-                    color: "text-emerald-400"
-                  },
-                  {
-                    icon: BsCodeSlash,
-                    title: "DSA Practice",
-                    desc: "Improve coding skills",
-                    color: "text-violet-400"
-                  },
-                  {
-                    icon: BsFileEarmarkPerson,
-                    title: "Resume Review",
-                    desc: "Improve your profile",
-                    color: "text-orange-400"
-                  },
-                  {
-                    icon: BsGraphUpArrow,
-                    title: "Analytics",
-                    desc: "Track your growth",
-                    color: "text-teal-400"
-                  }
-                ].map((item) => {
-                  const Icon = item.icon;
-
-                  return (
-                    <div
-                      key={item.title}
-                      className="rounded-xl border border-white/10 bg-white/[0.035] p-3.5 transition hover:border-emerald-400/30 hover:bg-white/[0.06]"
-                    >
-                      <Icon size={20} className={item.color} />
-
-                      <h4 className="mt-3 text-sm font-bold text-white">
-                        {item.title}
-                      </h4>
-
-                      <p className="mt-1 text-xs text-gray-400">
-                        {item.desc}
-                      </p>
-                    </div>
-                  );
-                })}
+                {PREVIEW_ITEMS.map((item) => (
+                  <PreviewCard key={item.title} item={item} />
+                ))}
               </div>
             </div>
 
@@ -296,6 +369,7 @@ const Home = () => {
                   <p className="text-xs font-bold text-white">
                     AI Feedback
                   </p>
+
                   <p className="text-[11px] text-gray-400">
                     Learn and improve
                   </p>
@@ -309,7 +383,6 @@ const Home = () => {
       {/* FEATURES SECTION */}
       <section id="features" className="bg-white px-5 py-16 md:px-8 md:py-24">
         <div className="mx-auto max-w-7xl">
-
           <div className="mx-auto max-w-2xl text-center">
             <span className="text-xs font-bold uppercase tracking-[3px] text-emerald-600">
               Everything in one place
@@ -317,7 +390,9 @@ const Home = () => {
 
             <h2 className="mt-4 text-2xl font-extrabold text-gray-900 sm:text-3xl md:text-4xl">
               Everything You Need to
-              <span className="text-emerald-600"> Get Placement Ready</span>
+              <span className="text-emerald-600">
+                {" "}Get Placement Ready
+              </span>
             </h2>
 
             <p className="mt-4 text-sm leading-7 text-gray-500 md:text-base">
@@ -327,33 +402,9 @@ const Home = () => {
           </div>
 
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature) => {
-              const Icon = feature.icon;
-
-              return (
-                <div
-                  key={feature.title}
-                  className="group rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-2 hover:border-emerald-200 hover:shadow-xl hover:shadow-emerald-900/5"
-                >
-                  <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${feature.color} transition group-hover:scale-110`}>
-                    <Icon size={22} />
-                  </div>
-
-                  <h3 className="mt-5 text-base font-bold text-gray-900">
-                    {feature.title}
-                  </h3>
-
-                  <p className="mt-2 text-sm leading-6 text-gray-500">
-                    {feature.description}
-                  </p>
-
-                  <div className="mt-4 flex items-center gap-2 text-xs font-bold text-emerald-700">
-                    Explore platform
-                    <BsArrowRight className="transition group-hover:translate-x-1" />
-                  </div>
-                </div>
-              );
-            })}
+            {FEATURES.map((feature) => (
+              <FeatureCard key={feature.title} feature={feature} />
+            ))}
           </div>
         </div>
       </section>
@@ -361,7 +412,6 @@ const Home = () => {
       {/* HOW IT WORKS */}
       <section className="bg-[#F5FAF7] px-5 py-16 md:px-8 md:py-24">
         <div className="mx-auto max-w-7xl">
-
           <div className="text-center">
             <span className="text-xs font-bold uppercase tracking-[3px] text-emerald-600">
               Simple process
@@ -377,27 +427,12 @@ const Home = () => {
           </div>
 
           <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {steps.map((step, index) => (
-              <div
+            {STEPS.map((step, index) => (
+              <StepCard
                 key={step.number}
-                className="relative rounded-2xl border border-emerald-100 bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
-              >
-                <span className="text-4xl font-black text-emerald-100">
-                  {step.number}
-                </span>
-
-                <h3 className="mt-4 text-lg font-bold text-gray-900">
-                  {step.title}
-                </h3>
-
-                <p className="mt-2 text-sm leading-6 text-gray-500">
-                  {step.description}
-                </p>
-
-                {index !== steps.length - 1 && (
-                  <BsArrowRight className="absolute -right-6 top-1/2 hidden text-2xl text-emerald-400 md:block" />
-                )}
-              </div>
+                step={step}
+                isLast={index === STEPS.length - 1}
+              />
             ))}
           </div>
         </div>
@@ -406,8 +441,8 @@ const Home = () => {
       {/* CTA SECTION */}
       <section className="bg-white px-5 py-16 md:px-8 md:py-24">
         <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] bg-[#07110E] px-6 py-14 text-center shadow-2xl shadow-emerald-900/10 md:px-16 md:py-20">
-
           <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-emerald-500/20 blur-[90px]" />
+
           <div className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-teal-500/15 blur-[90px]" />
 
           <div className="relative">
@@ -438,7 +473,6 @@ const Home = () => {
       {/* FOOTER */}
       <footer className="border-t border-gray-100 bg-white px-5 py-9 md:px-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 md:flex-row">
-
           <div className="text-center md:text-left">
             <BrandLogo footer />
 

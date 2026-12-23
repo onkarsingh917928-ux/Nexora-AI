@@ -1,5 +1,11 @@
 
-import React, { useEffect, useState } from "react";
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef
+} from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { ServerUrl } from "../config";
@@ -16,46 +22,58 @@ import {
   BsCloudUpload
 } from "react-icons/bs";
 
-const languages = [
+const LANGUAGES = [
   { id: "java", name: "Java", extension: "Main.java" },
   { id: "cpp", name: "C++", extension: "main.cpp" },
   { id: "python", name: "Python", extension: "main.py" }
 ];
 
+const DEFAULT_CODES = {
+  java: "",
+  cpp: "",
+  python: ""
+};
+
 const buildRunnableCode = (language, code, problem) => {
   const driver = problem?.driverCode?.[language];
 
   if (!driver) {
-    throw new Error(
-      `Execution template not available for ${language}.`
-    );
+    throw new Error(`Execution template not available for ${language}.`);
   }
 
   if (!driver.includes("{{USER_CODE}}")) {
-    throw new Error(
-      `Invalid execution template for ${language}.`
-    );
+    throw new Error(`Invalid execution template for ${language}.`);
   }
 
   return driver.replace("{{USER_CODE}}", code);
 };
 
+const getStarterCodes = (starter) => {
+  if (typeof starter === "string") {
+    return {
+      java: starter,
+      cpp: "",
+      python: ""
+    };
+  }
+
+  return {
+    java: starter?.java || "",
+    cpp: starter?.cpp || "",
+    python: starter?.python || ""
+  };
+};
+
 const DailyProblem = () => {
+  const [searchParams] = useSearchParams();
+  const slug = searchParams.get("slug");
+
   const [problem, setProblem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [searchParams] = useSearchParams();
-  const slug = searchParams.get("slug");
-
   const [selectedLanguage, setSelectedLanguage] = useState("java");
-
-  const [codes, setCodes] = useState({
-    java: "",
-    cpp: "",
-    python: ""
-  });
-
+  const [codes, setCodes] = useState(DEFAULT_CODES);
   const [customInput, setCustomInput] = useState("");
   const [visibleHints, setVisibleHints] = useState([]);
 
@@ -65,8 +83,18 @@ const DailyProblem = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState(null);
 
-  // Fetch selected library problem or today's problem
+  const runLock = useRef(false);
+  const submitLock = useRef(false);
+
+  const currentLanguage = useMemo(
+    () => LANGUAGES.find((item) => item.id === selectedLanguage),
+    [selectedLanguage]
+  );
+
+  // Fetch problem
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchProblem = async () => {
       try {
         setLoading(true);
@@ -75,13 +103,18 @@ const DailyProblem = () => {
         setRunResult(null);
         setSubmissionResult(null);
         setVisibleHints([]);
+        setCodes(DEFAULT_CODES);
+        setCustomInput("");
+        setSelectedLanguage("java");
 
         const endpoint = slug
           ? `${ServerUrl}/api/daily-problem/by-slug/${encodeURIComponent(slug)}`
           : `${ServerUrl}/api/daily-problem`;
 
         const response = await axios.get(endpoint, {
-          withCredentials: true
+          withCredentials: true,
+          signal: controller.signal,
+          timeout: 30000
         });
 
         if (!response.data?.success || !response.data?.problem) {
@@ -90,35 +123,24 @@ const DailyProblem = () => {
 
         const data = response.data.problem;
 
+        if (controller.signal.aborted) return;
+
         setProblem(data);
-
-        const starter = data.starterCode || {};
-
-        setCodes({
-          java:
-            typeof starter === "string"
-              ? starter
-              : starter.java || "",
-          cpp:
-            typeof starter === "object"
-              ? starter.cpp || ""
-              : "",
-          python:
-            typeof starter === "object"
-              ? starter.python || ""
-              : ""
-        });
+        setCodes(getStarterCodes(data.starterCode));
 
         setCustomInput(
           data.defaultInput ||
-          (data.slug === "two-sum"
-            ? "4\n2 7 11 15\n9"
-            : "")
+          (data.slug === "two-sum" ? "4\n2 7 11 15\n9" : "")
         );
 
-        setSelectedLanguage("java");
-
       } catch (err) {
+        if (
+          axios.isCancel(err) ||
+          err.code === "ERR_CANCELED"
+        ) {
+          return;
+        }
+
         console.error("Problem Fetch Error:", err);
 
         setError(
@@ -128,15 +150,19 @@ const DailyProblem = () => {
         );
 
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchProblem();
+
+    return () => controller.abort();
   }, [slug]);
 
   // Update code
-  const handleCodeChange = (value) => {
+  const handleCodeChange = useCallback((value) => {
     setCodes((prev) => ({
       ...prev,
       [selectedLanguage]: value
@@ -144,56 +170,60 @@ const DailyProblem = () => {
 
     setRunResult(null);
     setSubmissionResult(null);
-  };
+  }, [selectedLanguage]);
+
+  // Change language
+  const handleLanguageChange = useCallback((language) => {
+    setSelectedLanguage(language);
+    setRunResult(null);
+    setSubmissionResult(null);
+  }, []);
 
   // Reset code
-  const resetCode = () => {
-    const starter = problem?.starterCode || {};
-
-    const defaultCode =
-      typeof starter === "string"
-        ? starter
-        : starter[selectedLanguage] || "";
-
+  const resetCode = useCallback(() => {
     setCodes((prev) => ({
       ...prev,
-      [selectedLanguage]: defaultCode
+      [selectedLanguage]: getStarterCodes(problem?.starterCode)[selectedLanguage]
     }));
 
     setRunResult(null);
     setSubmissionResult(null);
-  };
+  }, [problem, selectedLanguage]);
 
   // Toggle hints
-  const toggleHint = (index) => {
+  const toggleHint = useCallback((index) => {
     setVisibleHints((prev) =>
       prev.includes(index)
         ? prev.filter((item) => item !== index)
         : [...prev, index]
     );
-  };
+  }, []);
 
   // Run code
   const handleRunCode = async () => {
+    if (runLock.current || submitLock.current) return;
+
+    const currentCode = codes[selectedLanguage];
+
+    if (!currentCode?.trim()) {
+      setRunResult({
+        type: "error",
+        message: "Please write your code first."
+      });
+      return;
+    }
+
+    if (!customInput.trim()) {
+      setRunResult({
+        type: "error",
+        message: "Please provide custom input."
+      });
+      return;
+    }
+
+    runLock.current = true;
+
     try {
-      const currentCode = codes[selectedLanguage];
-
-      if (!currentCode?.trim()) {
-        setRunResult({
-          type: "error",
-          message: "Please write your code first."
-        });
-        return;
-      }
-
-      if (!customInput.trim()) {
-        setRunResult({
-          type: "error",
-          message: "Please provide custom input."
-        });
-        return;
-      }
-
       setRunning(true);
       setRunResult(null);
 
@@ -211,16 +241,15 @@ const DailyProblem = () => {
           input: customInput
         },
         {
-          withCredentials: true
+          withCredentials: true,
+          timeout: 120000
         }
       );
 
       const result = response.data;
 
       if (!result.success) {
-        throw new Error(
-          result.message || "Code execution failed."
-        );
+        throw new Error(result.message || "Code execution failed.");
       }
 
       const hasError =
@@ -241,7 +270,10 @@ const DailyProblem = () => {
       });
 
     } catch (err) {
-      console.error("Run Code Error:", err.response?.data || err.message);
+      console.error(
+        "Run Code Error:",
+        err.response?.data || err.message
+      );
 
       setRunResult({
         type: "error",
@@ -252,31 +284,36 @@ const DailyProblem = () => {
       });
 
     } finally {
+      runLock.current = false;
       setRunning(false);
     }
   };
 
   // Submit solution
   const handleSubmitSolution = async () => {
+    if (submitLock.current || runLock.current) return;
+
+    const currentCode = codes[selectedLanguage];
+
+    if (!currentCode?.trim()) {
+      setSubmissionResult({
+        type: "error",
+        message: "Please write your solution first."
+      });
+      return;
+    }
+
+    if (!problem?._id) {
+      setSubmissionResult({
+        type: "error",
+        message: "Problem ID is missing."
+      });
+      return;
+    }
+
+    submitLock.current = true;
+
     try {
-      const currentCode = codes[selectedLanguage];
-
-      if (!currentCode?.trim()) {
-        setSubmissionResult({
-          type: "error",
-          message: "Please write your solution first."
-        });
-        return;
-      }
-
-      if (!problem?._id) {
-        setSubmissionResult({
-          type: "error",
-          message: "Problem ID is missing."
-        });
-        return;
-      }
-
       setSubmitting(true);
       setSubmissionResult(null);
 
@@ -294,16 +331,15 @@ const DailyProblem = () => {
           code: runnableCode
         },
         {
-          withCredentials: true
+          withCredentials: true,
+          timeout: 120000
         }
       );
 
       const result = response.data;
 
       if (!result.success || !result.submission) {
-        throw new Error(
-          result.message || "Submission failed."
-        );
+        throw new Error(result.message || "Submission failed.");
       }
 
       setSubmissionResult({
@@ -326,20 +362,17 @@ const DailyProblem = () => {
       });
 
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
-
-  const currentLanguage = languages.find(
-    (language) => language.id === selectedLanguage
-  );
 
   // Loading screen
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f6faf7] flex justify-center items-center">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-green-100 border-t-green-600 rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-green-100 border-t-green-600 rounded-full animate-spin mx-auto mb-4" />
 
           <p className="text-green-700 font-semibold">
             Loading today's problem...
@@ -369,6 +402,7 @@ const DailyProblem = () => {
             </p>
 
             <button
+              type="button"
               onClick={() => window.location.reload()}
               className="bg-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-700 transition"
             >
@@ -514,7 +548,9 @@ const DailyProblem = () => {
                   className="border border-gray-100 rounded-xl mb-3 overflow-hidden"
                 >
                   <button
+                    type="button"
                     onClick={() => toggleHint(index)}
+                    aria-expanded={visibleHints.includes(index)}
                     className="w-full flex justify-between items-center p-4 text-left hover:bg-green-50 transition"
                   >
                     <span className="text-sm font-semibold text-gray-700">
@@ -554,14 +590,12 @@ const DailyProblem = () => {
 
               {/* Languages */}
               <div className="flex flex-wrap gap-2">
-                {languages.map((language) => (
+                {LANGUAGES.map((language) => (
                   <button
                     key={language.id}
-                    onClick={() => {
-                      setSelectedLanguage(language.id);
-                      setRunResult(null);
-                      setSubmissionResult(null);
-                    }}
+                    type="button"
+                    onClick={() => handleLanguageChange(language.id)}
+                    aria-pressed={selectedLanguage === language.id}
                     className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
                       selectedLanguage === language.id
                         ? "bg-green-600 text-white shadow-md shadow-green-100"
@@ -581,6 +615,7 @@ const DailyProblem = () => {
               </span>
 
               <button
+                type="button"
                 onClick={resetCode}
                 className="flex items-center gap-2 text-gray-300 hover:text-white text-xs font-semibold"
               >
@@ -629,13 +664,14 @@ const DailyProblem = () => {
             {/* Run Code */}
             <div className="px-5 pb-3">
               <button
+                type="button"
                 onClick={handleRunCode}
                 disabled={running || submitting}
                 className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white py-3 rounded-xl font-bold transition"
               >
                 {running ? (
                   <>
-                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     Running Code...
                   </>
                 ) : (
@@ -650,13 +686,14 @@ const DailyProblem = () => {
             {/* Submit Solution */}
             <div className="px-5 pb-5">
               <button
+                type="button"
                 onClick={handleSubmitSolution}
                 disabled={submitting || running}
                 className="w-full flex items-center justify-center gap-2 bg-gray-900 hover:bg-black disabled:bg-gray-400 text-white py-3 rounded-xl font-bold transition"
               >
                 {submitting ? (
                   <>
-                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     Submitting Solution...
                   </>
                 ) : (

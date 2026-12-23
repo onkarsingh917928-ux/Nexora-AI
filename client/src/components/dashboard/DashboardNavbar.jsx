@@ -1,5 +1,11 @@
 
-import React, { useState, useEffect } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  memo
+} from "react";
+
 import { useSelector, useDispatch } from "react-redux";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -16,7 +22,7 @@ import {
 
 import { FaUserAstronaut } from "react-icons/fa";
 
-import { setUserdata } from "../../redux/userSlice";
+import { clearUserdata } from "../../redux/userSlice";
 import { ServerUrl } from "../../config";
 
 const DashboardNavbar = () => {
@@ -35,11 +41,13 @@ const DashboardNavbar = () => {
   const isDailyProblem =
     location.pathname.includes("/dashboard/daily-problem");
 
+  // Close profile dropdown when route changes
   useEffect(() => {
     setProfileOpen(false);
   }, [location.pathname]);
 
-  const handleLogout = async () => {
+  // Logout
+  const handleLogout = useCallback(async () => {
     if (loggingOut) return;
 
     try {
@@ -48,13 +56,17 @@ const DashboardNavbar = () => {
       await axios.post(
         `${ServerUrl}/api/auth/logout`,
         {},
-        { withCredentials: true }
+        {
+          withCredentials: true,
+          timeout: 15000
+        }
       );
 
-      dispatch(setUserdata(null));
+      dispatch(clearUserdata());
       setProfileOpen(false);
 
       navigate("/", { replace: true });
+
     } catch (error) {
       console.error("Logout error:", error);
 
@@ -62,10 +74,19 @@ const DashboardNavbar = () => {
         error.response?.data?.message ||
         "Unable to logout. Please try again."
       );
+
     } finally {
       setLoggingOut(false);
     }
-  };
+  }, [loggingOut, dispatch, navigate]);
+
+  const toggleProfile = useCallback(() => {
+    setProfileOpen((prev) => !prev);
+  }, []);
+
+  const closeProfile = useCallback(() => {
+    setProfileOpen(false);
+  }, []);
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-emerald-100 bg-white/95 shadow-sm backdrop-blur-xl">
@@ -74,6 +95,7 @@ const DashboardNavbar = () => {
 
         {/* WORKSPACE TITLE */}
         <div className="min-w-0">
+
           <p className="text-[10px] sm:text-xs font-medium text-gray-400">
             Your workspace
           </p>
@@ -81,6 +103,7 @@ const DashboardNavbar = () => {
           <h2 className="truncate text-sm sm:text-base font-bold text-gray-800 md:text-lg">
             {isDailyProblem ? "Daily Challenge" : "Dashboard"}
           </h2>
+
         </div>
 
         {/* DESKTOP NAVIGATION */}
@@ -142,16 +165,18 @@ const DashboardNavbar = () => {
 
             <button
               type="button"
-              onClick={() => setProfileOpen((prev) => !prev)}
+              onClick={toggleProfile}
               aria-expanded={profileOpen}
               aria-label="Open profile menu"
               className="flex items-center gap-1.5 rounded-xl p-1 transition hover:bg-emerald-50 sm:gap-2 sm:p-1.5"
             >
+
               <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-teal-200 text-emerald-700 ring-2 ring-emerald-50">
                 <FaUserAstronaut size={18} />
               </div>
 
               <div className="hidden text-left sm:block">
+
                 <p className="max-w-28 truncate text-sm font-bold text-gray-800">
                   {name}
                 </p>
@@ -159,6 +184,7 @@ const DashboardNavbar = () => {
                 <p className="text-xs font-medium text-emerald-600">
                   Candidate
                 </p>
+
               </div>
 
               <BsChevronDown
@@ -167,14 +193,17 @@ const DashboardNavbar = () => {
                 }`}
                 size={12}
               />
+
             </button>
 
             {/* PROFILE DROPDOWN */}
             {profileOpen && (
               <>
+
                 <div
                   className="fixed inset-0 z-40"
-                  onClick={() => setProfileOpen(false)}
+                  onClick={closeProfile}
+                  aria-hidden="true"
                 />
 
                 <div className="absolute right-0 top-full z-50 mt-3 w-60 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-xl">
@@ -200,7 +229,7 @@ const DashboardNavbar = () => {
 
                     <Link
                       to="/dashboard"
-                      onClick={() => setProfileOpen(false)}
+                      onClick={closeProfile}
                       className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-emerald-50 hover:text-emerald-700"
                     >
                       <BsPerson size={17} />
@@ -209,7 +238,7 @@ const DashboardNavbar = () => {
 
                     <Link
                       to="/dashboard/buy-credits"
-                      onClick={() => setProfileOpen(false)}
+                      onClick={closeProfile}
                       className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-600 transition hover:bg-emerald-50 hover:text-emerald-700"
                     >
                       <BsCoin size={17} />
@@ -224,18 +253,26 @@ const DashboardNavbar = () => {
                       disabled={loggingOut}
                       className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                     >
+
                       <BsBoxArrowRight size={17} />
 
-                      {loggingOut ? "Logging out..." : "Logout"}
+                      {loggingOut
+                        ? "Logging out..."
+                        : "Logout"}
+
                     </button>
 
                   </div>
+
                 </div>
+
               </>
             )}
 
           </div>
+
         </div>
+
       </div>
 
       {/* MOBILE QUICK NAVIGATION */}
@@ -266,8 +303,9 @@ const DashboardNavbar = () => {
         </Link>
 
       </div>
+
     </header>
   );
 };
 
-export default DashboardNavbar;
+export default memo(DashboardNavbar);

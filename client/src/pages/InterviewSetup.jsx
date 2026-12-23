@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 
@@ -12,6 +12,28 @@ import {
   BsArrowRight
 } from "react-icons/bs";
 
+const ROLES = [
+  "MERN Stack Developer",
+  "Frontend Developer",
+  "Backend Developer",
+  "Full Stack Developer",
+  "Java Developer",
+  "Software Engineer",
+  "Data Analyst"
+];
+
+const DIFFICULTIES = [
+  "Beginner",
+  "Intermediate",
+  "Advanced"
+];
+
+const DURATIONS = [
+  { label: "15 Minutes", value: "15" },
+  { label: "30 Minutes", value: "30" },
+  { label: "45 Minutes", value: "45" }
+];
+
 const InterviewSetup = () => {
   const navigate = useNavigate();
 
@@ -19,8 +41,13 @@ const InterviewSetup = () => {
   const [difficulty, setDifficulty] = useState("Intermediate");
   const [duration, setDuration] = useState("30");
   const [mode, setMode] = useState("text");
+  const [starting, setStarting] = useState(false);
 
-  const handleStart = () => {
+  const handleStart = useCallback(() => {
+    if (starting) return;
+
+    setStarting(true);
+
     navigate("/dashboard/interview/session", {
       state: {
         role,
@@ -29,24 +56,14 @@ const InterviewSetup = () => {
         mode
       }
     });
-  };
-
-  const roles = [
-    "MERN Stack Developer",
-    "Frontend Developer",
-    "Backend Developer",
-    "Full Stack Developer",
-    "Java Developer",
-    "Software Engineer",
-    "Data Analyst"
-  ];
+  }, [navigate, role, difficulty, duration, mode, starting]);
 
   return (
     <div className="min-h-screen bg-[#f6faf7] p-5 md:p-10">
-
       <div className="max-w-4xl mx-auto">
 
         <button
+          type="button"
           onClick={() => navigate("/dashboard")}
           className="text-sm text-green-700 font-semibold mb-7 hover:underline"
         >
@@ -83,9 +100,10 @@ const InterviewSetup = () => {
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="w-full border border-gray-200 rounded-xl px-4 py-3.5 outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50 bg-white"
+              disabled={starting}
+              className="w-full border border-gray-200 rounded-xl px-4 py-3.5 outline-none focus:border-green-500 focus:ring-4 focus:ring-green-50 bg-white disabled:opacity-60"
             >
-              {roles.map((item) => (
+              {ROLES.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>
@@ -100,11 +118,13 @@ const InterviewSetup = () => {
             </label>
 
             <div className="grid grid-cols-3 gap-3">
-              {["Beginner", "Intermediate", "Advanced"].map((item) => (
+              {DIFFICULTIES.map((item) => (
                 <button
                   key={item}
                   type="button"
+                  disabled={starting}
                   onClick={() => setDifficulty(item)}
+                  aria-pressed={difficulty === item}
                   className={`py-3 px-2 rounded-xl border text-sm font-semibold transition ${
                     difficulty === item
                       ? "bg-green-600 text-white border-green-600"
@@ -125,15 +145,13 @@ const InterviewSetup = () => {
             </label>
 
             <div className="grid grid-cols-3 gap-3">
-              {[
-                { label: "15 Minutes", value: "15" },
-                { label: "30 Minutes", value: "30" },
-                { label: "45 Minutes", value: "45" }
-              ].map((item) => (
+              {DURATIONS.map((item) => (
                 <button
                   key={item.value}
                   type="button"
+                  disabled={starting}
                   onClick={() => setDuration(item.value)}
+                  aria-pressed={duration === item.value}
                   className={`py-3 px-2 rounded-xl border text-sm font-semibold transition ${
                     duration === item.value
                       ? "bg-green-600 text-white border-green-600"
@@ -156,14 +174,19 @@ const InterviewSetup = () => {
 
               <button
                 type="button"
+                disabled={starting}
                 onClick={() => setMode("text")}
+                aria-pressed={mode === "text"}
                 className={`p-5 rounded-2xl border text-left transition ${
                   mode === "text"
                     ? "border-green-500 bg-green-50"
                     : "border-gray-200 hover:border-green-300"
                 }`}
               >
-                <BsKeyboard size={25} className="text-green-600 mb-3" />
+                <BsKeyboard
+                  size={25}
+                  className="text-green-600 mb-3"
+                />
 
                 <h3 className="font-bold text-gray-900">
                   Text Interview
@@ -176,14 +199,19 @@ const InterviewSetup = () => {
 
               <button
                 type="button"
+                disabled={starting}
                 onClick={() => setMode("voice")}
+                aria-pressed={mode === "voice"}
                 className={`p-5 rounded-2xl border text-left transition ${
                   mode === "voice"
                     ? "border-green-500 bg-green-50"
                     : "border-gray-200 hover:border-green-300"
                 }`}
               >
-                <BsMic size={25} className="text-green-600 mb-3" />
+                <BsMic
+                  size={25}
+                  className="text-green-600 mb-3"
+                />
 
                 <h3 className="font-bold text-gray-900">
                   Voice Interview
@@ -201,9 +229,10 @@ const InterviewSetup = () => {
           <button
             type="button"
             onClick={handleStart}
-            className="w-full flex items-center justify-center gap-3 bg-gradient-to-r from-green-600 to-emerald-500 text-white py-4 rounded-xl font-bold shadow-lg shadow-green-600/20 hover:scale-[1.01] transition"
+            disabled={starting}
+            className="w-full flex items-center justify-center gap-3 bg-gradient-to-r from-green-600 to-emerald-500 text-white py-4 rounded-xl font-bold shadow-lg shadow-green-600/20 hover:scale-[1.01] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
-            Start Interview
+            {starting ? "Starting Interview..." : "Start Interview"}
             <BsArrowRight />
           </button>
 

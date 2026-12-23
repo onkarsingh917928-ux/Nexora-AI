@@ -1,11 +1,16 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState
+} from "react";
+
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 
 import ResumeAnalyzer from "../components/dashboard/ResumeAnalyzer";
 import { ServerUrl } from "../config";
-
 import {
   BsMic,
   BsClockHistory,
@@ -20,36 +25,68 @@ import {
   BsCheckCircle,
   BsLightbulb
 } from "react-icons/bs";
-const sections = {
+
+// Static section configuration
+const SECTIONS = {
   "/dashboard/interview": {
     title: "Start Interview",
-    description: "Practice your interview skills with AI-powered mock interviews.",
+    description:
+      "Practice your interview skills with AI-powered mock interviews.",
     icon: BsMic,
     status: "Start your AI-powered mock interview."
   },
+
   "/dashboard/history": {
     title: "Interview History",
-    description: "Review your previous interview sessions and feedback.",
+    description:
+      "Review your previous interview sessions and feedback.",
     icon: BsClockHistory
   },
+
   "/dashboard/resume": {
     title: "Resume Analyzer",
     description: "Get helpful feedback to improve your resume.",
     icon: BsFileEarmarkPerson
   },
+
   "/dashboard/performance": {
     title: "Performance",
-    description: "Track your progress and identify areas to improve.",
+    description:
+      "Track your progress and identify areas to improve.",
     icon: BsGraphUp,
-    status: "Performance analytics will appear after your interview sessions."
+    status:
+      "Performance analytics will appear after your interview sessions."
   }
+};
+
+// Static formatting helper
+const formatDate = (date) => {
+  if (!date) return "Date unavailable";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Date unavailable";
+  }
+
+  return parsedDate.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
+};
+
+const formatScore = (score) => {
+  const value = Number(score || 0);
+  return (Number.isFinite(value) ? value : 0).toFixed(1);
 };
 
 const DashboardSection = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const section = sections[location.pathname];
+  const currentPath = location.pathname;
+  const section = SECTIONS[currentPath];
 
   const [interviews, setInterviews] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -61,24 +98,40 @@ const DashboardSection = () => {
 
   const [selectedInterview, setSelectedInterview] = useState(null);
 
-  const fetchHistory = async () => {
+  // Fetch interview history
+  const fetchHistory = useCallback(async (signal) => {
     try {
       setLoading(true);
       setError("");
 
       const response = await axios.get(
         `${ServerUrl}/api/interview/history`,
-        { withCredentials: true }
+        {
+          withCredentials: true,
+          signal,
+          timeout: 30000
+        }
       );
+
+      if (signal?.aborted) return;
 
       if (!response.data.success) {
         throw new Error(
-          response.data.message || "Unable to fetch interview history."
+          response.data.message ||
+          "Unable to fetch interview history."
         );
       }
 
       setInterviews(response.data.interviews || []);
     } catch (err) {
+      if (
+        signal?.aborted ||
+        axios.isCancel(err) ||
+        err.code === "ERR_CANCELED"
+      ) {
+        return;
+      }
+
       console.error("Interview history error:", err);
 
       setError(
@@ -87,42 +140,59 @@ const DashboardSection = () => {
         "Unable to load interview history."
       );
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
 
+  // Fetch only on history route
   useEffect(() => {
-    if (location.pathname === "/dashboard/history") {
-      fetchHistory();
+    if (currentPath !== "/dashboard/history") {
+      setLoading(false);
+      return;
     }
-  }, [location.pathname]);
 
+    const controller = new AbortController();
+
+    fetchHistory(controller.signal);
+
+    return () => {
+      controller.abort();
+    };
+  }, [currentPath, fetchHistory]);
+
+  // Clear selected interview when route changes
   useEffect(() => {
     setSelectedInterview(null);
-  }, [location.pathname]);
+  }, [currentPath]);
 
-  const formatDate = (date) => {
-    if (!date) return "Date unavailable";
+  // Stable navigation handlers
+  const handleBackToInterview = useCallback(() => {
+    navigate("/dashboard/interview");
+  }, [navigate]);
 
-    const parsedDate = new Date(date);
+  const handleCloseDetails = useCallback(() => {
+    setSelectedInterview(null);
+  }, []);
 
-    if (Number.isNaN(parsedDate.getTime())) {
-      return "Date unavailable";
-    }
+  const handleClearFilters = useCallback(() => {
+    setSearch("");
+    setDifficulty("All");
+    setSortBy("newest");
+  }, []);
 
-    return parsedDate.toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric"
-    });
-  };
+  const handleRetry = useCallback(() => {
+    fetchHistory();
+  }, [fetchHistory]);
 
+  // Filter and sort interviews
   const filteredInterviews = useMemo(() => {
-    let result = [...interviews];
+    let result = interviews;
 
-    if (search.trim()) {
-      const term = search.toLowerCase();
+    const term = search.trim().toLowerCase();
 
+    if (term) {
       result = result.filter((item) =>
         (item.role || "").toLowerCase().includes(term)
       );
@@ -136,40 +206,52 @@ const DashboardSection = () => {
       );
     }
 
+    // Copy before sorting to avoid mutating source state
+    result = [...result];
+
     if (sortBy === "newest") {
       result.sort(
         (a, b) =>
-          new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+          new Date(b.createdAt || 0).getTime() -
+          new Date(a.createdAt || 0).getTime()
       );
     } else if (sortBy === "oldest") {
       result.sort(
         (a, b) =>
-          new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
+          new Date(a.createdAt || 0).getTime() -
+          new Date(b.createdAt || 0).getTime()
       );
     } else if (sortBy === "highest") {
       result.sort(
         (a, b) =>
-          Number(b.totalScore || 0) - Number(a.totalScore || 0)
+          Number(b.totalScore || 0) -
+          Number(a.totalScore || 0)
       );
     } else if (sortBy === "lowest") {
       result.sort(
         (a, b) =>
-          Number(a.totalScore || 0) - Number(b.totalScore || 0)
+          Number(a.totalScore || 0) -
+          Number(b.totalScore || 0)
       );
     }
 
     return result;
   }, [interviews, search, difficulty, sortBy]);
 
-  const averageScore = interviews.length
-    ? (
-        interviews.reduce(
-          (total, item) => total + Number(item.totalScore || 0),
-          0
-        ) / interviews.length
-      ).toFixed(1)
-    : "0.0";
+  // Average score calculation
+  const averageScore = useMemo(() => {
+    if (!interviews.length) return "0.0";
 
+    const total = interviews.reduce((sum, item) => {
+      const score = Number(item.totalScore || 0);
+
+      return sum + (Number.isFinite(score) ? score : 0);
+    }, 0);
+
+    return (total / interviews.length).toFixed(1);
+  }, [interviews]);
+
+  // Interview details modal
   const renderDetails = () => {
     if (!selectedInterview) return null;
 
@@ -178,7 +260,7 @@ const DashboardSection = () => {
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 md:p-6"
-        onClick={() => setSelectedInterview(null)}
+        onClick={handleCloseDetails}
       >
         <div
           className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-[#f6faf7] shadow-2xl"
@@ -196,7 +278,7 @@ const DashboardSection = () => {
             </div>
 
             <button
-              onClick={() => setSelectedInterview(null)}
+              onClick={handleCloseDetails}
               className="rounded-xl bg-gray-100 p-3 text-gray-600 hover:bg-gray-200"
               aria-label="Close details"
             >
@@ -207,28 +289,40 @@ const DashboardSection = () => {
           <div className="space-y-5 p-5 md:p-7">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <div className="rounded-2xl bg-white p-4">
-                <p className="text-xs text-gray-400">Average Score</p>
+                <p className="text-xs text-gray-400">
+                  Average Score
+                </p>
+
                 <p className="mt-2 text-2xl font-bold text-green-700">
-                  {Number(interview.totalScore || 0).toFixed(1)}/10
+                  {formatScore(interview.totalScore)}/10
                 </p>
               </div>
 
               <div className="rounded-2xl bg-white p-4">
-                <p className="text-xs text-gray-400">Questions</p>
+                <p className="text-xs text-gray-400">
+                  Questions
+                </p>
+
                 <p className="mt-2 text-2xl font-bold text-gray-900">
                   {interview.questions?.length || 0}
                 </p>
               </div>
 
               <div className="rounded-2xl bg-white p-4">
-                <p className="text-xs text-gray-400">Difficulty</p>
+                <p className="text-xs text-gray-400">
+                  Difficulty
+                </p>
+
                 <p className="mt-2 text-lg font-bold capitalize text-gray-900">
                   {interview.difficulty || "N/A"}
                 </p>
               </div>
 
               <div className="rounded-2xl bg-white p-4">
-                <p className="text-xs text-gray-400">Date</p>
+                <p className="text-xs text-gray-400">
+                  Date
+                </p>
+
                 <p className="mt-2 text-sm font-bold text-gray-900">
                   {formatDate(interview.createdAt)}
                 </p>
@@ -259,7 +353,7 @@ const DashboardSection = () => {
                         </div>
 
                         <span className="shrink-0 rounded-xl bg-green-50 px-3 py-2 font-bold text-green-700">
-                          {Number(item.score || 0)}/10
+                          {formatScore(item.score)}/10
                         </span>
                       </div>
 
@@ -291,7 +385,10 @@ const DashboardSection = () => {
                           </h5>
 
                           {item.strengths.map((strength, i) => (
-                            <p key={i} className="mb-1 text-sm text-gray-600">
+                            <p
+                              key={i}
+                              className="mb-1 text-sm text-gray-600"
+                            >
                               • {strength}
                             </p>
                           ))}
@@ -306,7 +403,10 @@ const DashboardSection = () => {
                           </h5>
 
                           {item.improvements.map((improvement, i) => (
-                            <p key={i} className="mb-1 text-sm text-gray-600">
+                            <p
+                              key={i}
+                              className="mb-1 text-sm text-gray-600"
+                            >
                               • {improvement}
                             </p>
                           ))}
@@ -321,9 +421,11 @@ const DashboardSection = () => {
 
                           <div className="space-y-4">
                             {item.skillScores.map((skill, i) => {
+                              const rawScore = Number(skill.score) || 0;
+
                               const score = Math.max(
                                 0,
-                                Math.min(10, Number(skill.score) || 0)
+                                Math.min(10, rawScore)
                               );
 
                               return (
@@ -341,7 +443,9 @@ const DashboardSection = () => {
                                   <div className="h-2 overflow-hidden rounded-full bg-gray-100">
                                     <div
                                       className="h-full rounded-full bg-green-500"
-                                      style={{ width: `${score * 10}%` }}
+                                      style={{
+                                        width: `${score * 10}%`
+                                      }}
                                     />
                                   </div>
 
@@ -389,11 +493,13 @@ const DashboardSection = () => {
     );
   };
 
+  // Interview history section
   const renderInterviewHistory = () => {
     if (loading) {
       return (
         <div className="rounded-3xl border border-gray-100 bg-white p-12 text-center shadow-sm">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-green-100 border-t-green-600" />
+
           <p className="mt-5 text-gray-500">
             Loading your interview history...
           </p>
@@ -407,7 +513,7 @@ const DashboardSection = () => {
           <p className="mb-5 text-red-600">{error}</p>
 
           <button
-            onClick={fetchHistory}
+            onClick={handleRetry}
             className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-5 py-3 font-semibold text-white hover:bg-green-700"
           >
             <BsArrowRepeat />
@@ -434,7 +540,7 @@ const DashboardSection = () => {
           </p>
 
           <button
-            onClick={() => navigate("/dashboard/interview")}
+            onClick={handleBackToInterview}
             className="mt-6 rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-700"
           >
             Start Interview
@@ -445,29 +551,40 @@ const DashboardSection = () => {
 
     return (
       <div className="space-y-6">
+        {/* Statistics */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-gray-100 bg-white p-5">
-            <p className="text-sm text-gray-500">Total Interviews</p>
+            <p className="text-sm text-gray-500">
+              Total Interviews
+            </p>
+
             <h2 className="mt-2 text-3xl font-bold text-gray-900">
               {interviews.length}
             </h2>
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-5">
-            <p className="text-sm text-gray-500">Average Performance</p>
+            <p className="text-sm text-gray-500">
+              Average Performance
+            </p>
+
             <h2 className="mt-2 text-3xl font-bold text-green-700">
               {averageScore}/10
             </h2>
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-5">
-            <p className="text-sm text-gray-500">Filtered Results</p>
+            <p className="text-sm text-gray-500">
+              Filtered Results
+            </p>
+
             <h2 className="mt-2 text-3xl font-bold text-gray-900">
               {filteredInterviews.length}
             </h2>
           </div>
         </div>
 
+        {/* Filters */}
         <div className="rounded-2xl border border-gray-100 bg-white p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="relative">
@@ -506,6 +623,7 @@ const DashboardSection = () => {
           </div>
         </div>
 
+        {/* History Heading */}
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900">
             Your Previous Interviews
@@ -516,19 +634,17 @@ const DashboardSection = () => {
           </span>
         </div>
 
+        {/* Empty Filter Results */}
         {filteredInterviews.length === 0 ? (
           <div className="rounded-2xl border border-gray-100 bg-white p-10 text-center">
             <BsSearch className="mx-auto text-3xl text-gray-300" />
+
             <p className="mt-3 font-semibold text-gray-700">
               No matching interviews found
             </p>
 
             <button
-              onClick={() => {
-                setSearch("");
-                setDifficulty("All");
-                setSortBy("newest");
-              }}
+              onClick={handleClearFilters}
               className="mt-4 font-semibold text-green-700 hover:underline"
             >
               Clear Filters
@@ -567,7 +683,7 @@ const DashboardSection = () => {
                     </div>
 
                     <p className="mt-2 text-xl font-bold text-green-700">
-                      {Number(interview.totalScore || 0).toFixed(1)}/10
+                      {formatScore(interview.totalScore)}/10
                     </p>
                   </div>
 
@@ -625,9 +741,9 @@ const DashboardSection = () => {
         </p>
       </div>
 
-      {location.pathname === "/dashboard/history" ? (
+      {currentPath === "/dashboard/history" ? (
         renderInterviewHistory()
-      ) : location.pathname === "/dashboard/resume" ? (
+      ) : currentPath === "/dashboard/resume" ? (
         <ResumeAnalyzer />
       ) : (
         <div className="rounded-3xl border border-gray-100 bg-white p-8 text-center shadow-sm md:p-12">
@@ -643,9 +759,9 @@ const DashboardSection = () => {
             {section.status}
           </p>
 
-          {location.pathname === "/dashboard/interview" && (
+          {currentPath === "/dashboard/interview" && (
             <button
-              onClick={() => navigate("/dashboard/interview")}
+              onClick={handleBackToInterview}
               className="mt-6 rounded-xl bg-green-600 px-6 py-3 font-semibold text-white hover:bg-green-700"
             >
               Open Interview Setup

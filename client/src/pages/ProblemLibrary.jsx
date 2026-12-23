@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
@@ -14,6 +14,14 @@ import {
 
 import { ServerUrl } from "../config";
 
+const DIFFICULTIES = ["All", "Easy", "Medium", "Hard"];
+
+const DIFFICULTY_STYLES = {
+  Easy: "bg-green-100 text-green-700",
+  Medium: "bg-yellow-100 text-yellow-700",
+  Hard: "bg-red-100 text-red-700"
+};
+
 const ProblemLibrary = () => {
   const navigate = useNavigate();
 
@@ -23,8 +31,10 @@ const ProblemLibrary = () => {
   const [difficulty, setDifficulty] = useState("All");
   const [error, setError] = useState("");
 
-  // Fetch all problems
+  // Fetch problems
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchProblems = async () => {
       try {
         setLoading(true);
@@ -33,32 +43,55 @@ const ProblemLibrary = () => {
         const response = await axios.get(
           `${ServerUrl}/api/daily-problem/library`,
           {
-            withCredentials: true
+            withCredentials: true,
+            signal: controller.signal,
+            timeout: 30000
           }
         );
 
-        setProblems(response.data.problems || []);
+        if (!Array.isArray(response.data?.problems)) {
+          throw new Error("Invalid problem library response.");
+        }
+
+        if (!controller.signal.aborted) {
+          setProblems(response.data.problems);
+        }
+
       } catch (err) {
+        if (
+          axios.isCancel(err) ||
+          err.code === "ERR_CANCELED"
+        ) {
+          return;
+        }
+
         console.error("Problem library error:", err);
 
         setError(
           err.response?.data?.message ||
+          err.message ||
           "Unable to load problems. Please try again."
         );
+
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchProblems();
+
+    return () => controller.abort();
   }, []);
 
   // Search and difficulty filtering
   const filteredProblems = useMemo(() => {
-    return problems.filter((problem) => {
-      const searchTerm = search.toLowerCase();
+    const searchTerm = search.trim().toLowerCase();
 
+    return problems.filter((problem) => {
       const matchesSearch =
+        !searchTerm ||
         (problem.title || "").toLowerCase().includes(searchTerm) ||
         problem.topics?.some((topic) =>
           topic.toLowerCase().includes(searchTerm)
@@ -73,32 +106,29 @@ const ProblemLibrary = () => {
   }, [problems, search, difficulty]);
 
   // Difficulty counts
-  const counts = {
-    All: problems.length,
-    Easy: problems.filter((p) => p.difficulty === "Easy").length,
-    Medium: problems.filter((p) => p.difficulty === "Medium").length,
-    Hard: problems.filter((p) => p.difficulty === "Hard").length
-  };
+  const counts = useMemo(() => {
+    const result = {
+      All: problems.length,
+      Easy: 0,
+      Medium: 0,
+      Hard: 0
+    };
 
-  // Difficulty colors
-  const difficultyStyle = (level) => {
-    if (level === "Easy") {
-      return "bg-green-100 text-green-700";
+    for (const problem of problems) {
+      if (result[problem.difficulty] !== undefined) {
+        result[problem.difficulty]++;
+      }
     }
 
-    if (level === "Medium") {
-      return "bg-yellow-100 text-yellow-700";
-    }
-
-    return "bg-red-100 text-red-700";
-  };
+    return result;
+  }, [problems]);
 
   // Open selected problem
-  const openProblem = (problem) => {
+  const openProblem = useCallback((slug) => {
     navigate(
-      `/dashboard/daily-problem?slug=${encodeURIComponent(problem.slug)}`
+      `/dashboard/daily-problem?slug=${encodeURIComponent(slug)}`
     );
-  };
+  }, [navigate]);
 
   return (
     <div className="min-h-screen bg-[#f6faf7]">
@@ -125,10 +155,12 @@ const ProblemLibrary = () => {
 
         {/* Statistics */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          {["All", "Easy", "Medium", "Hard"].map((level) => (
+          {DIFFICULTIES.map((level) => (
             <button
               key={level}
+              type="button"
               onClick={() => setDifficulty(level)}
+              aria-pressed={difficulty === level}
               className={`text-left bg-white rounded-2xl p-5 border transition ${
                 difficulty === level
                   ? "border-green-500 ring-2 ring-green-100"
@@ -209,9 +241,10 @@ const ProblemLibrary = () => {
                   </span>
 
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-semibold ${difficultyStyle(
-                      problem.difficulty
-                    )}`}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                      DIFFICULTY_STYLES[problem.difficulty] ||
+                      "bg-gray-100 text-gray-600"
+                    }`}
                   >
                     {problem.difficulty}
                   </span>
@@ -233,7 +266,8 @@ const ProblemLibrary = () => {
                 </div>
 
                 <button
-                  onClick={() => openProblem(problem)}
+                  type="button"
+                  onClick={() => openProblem(problem.slug)}
                   className="w-full mt-6 flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-xl transition"
                 >
                   Solve Problem

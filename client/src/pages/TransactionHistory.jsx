@@ -1,5 +1,12 @@
 
-import React, { useEffect, useState } from "react";
+import React, {
+  useEffect,
+  useState,
+  useMemo,
+  useCallback,
+  useRef
+} from "react";
+
 import axios from "axios";
 import { ServerUrl } from "../config";
 
@@ -13,85 +20,155 @@ import {
 
 import { FiLoader, FiRefreshCw } from "react-icons/fi";
 
+const REQUEST_TIMEOUT = 30000;
+
+const formatDate = (date) => {
+  if (!date) return "N/A";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "N/A";
+  }
+
+  return parsedDate.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+};
+
+const formatSource = (source) => {
+  if (!source) return "Other";
+
+  return source
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+};
+
+const getStatusStyle = (status) => {
+  switch (status) {
+    case "completed":
+      return "bg-green-100 text-green-700";
+
+    case "pending":
+      return "bg-yellow-100 text-yellow-700";
+
+    case "failed":
+      return "bg-red-100 text-red-700";
+
+    default:
+      return "bg-gray-100 text-gray-600";
+  }
+};
+
 const TransactionHistory = () => {
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchTransactions = async () => {
+  const controllerRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  // Fetch transactions
+  const fetchTransactions = useCallback(async () => {
+    // Cancel previous request if still running
+    controllerRef.current?.abort();
+
+    const controller = new AbortController();
+    controllerRef.current = controller;
+
     try {
       setLoading(true);
       setError("");
 
       const response = await axios.get(
         `${ServerUrl}/api/user/transactions`,
-        { withCredentials: true }
+        {
+          withCredentials: true,
+          signal: controller.signal,
+          timeout: REQUEST_TIMEOUT
+        }
       );
 
-      if (response.data.success) {
-        setTransactions(response.data.transactions || []);
+      if (
+        controller.signal.aborted ||
+        !mountedRef.current
+      ) {
+        return;
+      }
+
+      if (response.data?.success) {
+        setTransactions(
+          Array.isArray(response.data.transactions)
+            ? response.data.transactions
+            : []
+        );
       } else {
         setError("Unable to load transactions.");
       }
+
     } catch (err) {
+      if (
+        axios.isCancel(err) ||
+        err.code === "ERR_CANCELED"
+      ) {
+        return;
+      }
+
       console.error("Transaction history error:", err);
 
-      setError(
-        err.response?.data?.message ||
-        "Unable to load transaction history."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+      if (!controller.signal.aborted && mountedRef.current) {
+        setError(
+          err.response?.data?.message ||
+          "Unable to load transaction history."
+        );
+      }
 
-  useEffect(() => {
-    fetchTransactions();
+    } finally {
+      if (
+        !controller.signal.aborted &&
+        mountedRef.current
+      ) {
+        setLoading(false);
+      }
+    }
   }, []);
 
-  const formatDate = (date) => {
-    if (!date) return "N/A";
+  // Initial fetch and cleanup
+  useEffect(() => {
+    mountedRef.current = true;
 
-    return new Date(date).toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit"
-    });
-  };
+    fetchTransactions();
 
-  const formatSource = (source) => {
-    if (!source) return "Other";
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+    };
+  }, [fetchTransactions]);
 
-    return source
-      .replaceAll("_", " ")
-      .replace(/\b\w/g, (char) => char.toUpperCase());
-  };
+  // Calculate credit statistics in one pass
+  const stats = useMemo(() => {
+    return transactions.reduce(
+      (result, item) => {
+        const amount = Number(item.amount) || 0;
 
-  const getStatusStyle = (status) => {
-    switch (status) {
-      case "completed":
-        return "bg-green-100 text-green-700";
+        if (item.type === "credit") {
+          result.earned += amount;
+        } else if (item.type === "debit") {
+          result.spent += amount;
+        }
 
-      case "pending":
-        return "bg-yellow-100 text-yellow-700";
-
-      case "failed":
-        return "bg-red-100 text-red-700";
-
-      default:
-        return "bg-gray-100 text-gray-600";
-    }
-  };
-
-  const totalCreditsAdded = transactions
-    .filter((item) => item.type === "credit")
-    .reduce((sum, item) => sum + item.amount, 0);
-
-  const totalCreditsUsed = transactions
-    .filter((item) => item.type === "debit")
-    .reduce((sum, item) => sum + item.amount, 0);
+        return result;
+      },
+      {
+        earned: 0,
+        spent: 0
+      }
+    );
+  }, [transactions]);
 
   return (
     <div className="min-h-screen bg-[#f6faf7] p-4 md:p-8">
@@ -110,6 +187,7 @@ const TransactionHistory = () => {
           </div>
 
           <button
+            type="button"
             onClick={fetchTransactions}
             disabled={loading}
             className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-green-600 text-white font-semibold hover:bg-green-700 disabled:opacity-60 transition"
@@ -140,7 +218,7 @@ const TransactionHistory = () => {
             </div>
 
             <h2 className="text-3xl font-bold mt-3 text-green-600">
-              +{totalCreditsAdded}
+              +{stats.earned}
             </h2>
           </div>
 
@@ -151,7 +229,7 @@ const TransactionHistory = () => {
             </div>
 
             <h2 className="text-3xl font-bold mt-3 text-red-500">
-              -{totalCreditsUsed}
+              -{stats.spent}
             </h2>
           </div>
 
@@ -180,6 +258,7 @@ const TransactionHistory = () => {
               <p className="text-red-500 mb-4">{error}</p>
 
               <button
+                type="button"
                 onClick={fetchTransactions}
                 className="px-5 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
               >

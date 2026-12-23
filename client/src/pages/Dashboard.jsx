@@ -1,5 +1,11 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback
+} from "react";
+
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import axios from "axios";
@@ -40,33 +46,53 @@ const Dashboard = () => {
   const [error, setError] = useState("");
 
   // Fetch interview history
-  const fetchInterviews = async () => {
+  const fetchInterviews = useCallback(async (signal) => {
     try {
       setLoading(true);
       setError("");
 
       const res = await axios.get(
         `${ServerUrl}/api/interview/history`,
-        { withCredentials: true }
+        {
+          withCredentials: true,
+          signal
+        }
       );
 
+      if (res.data.success === false) {
+        throw new Error("Unable to load interview history");
+      }
+
       setInterviews(res.data.interviews || []);
+
     } catch (err) {
+      if (err.code === "ERR_CANCELED") return;
+
       console.error("Dashboard history error:", err);
+
       setError("Unable to load interview analytics.");
+
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchInterviews();
-  }, []);
+    const controller = new AbortController();
+
+    fetchInterviews(controller.signal);
+
+    return () => controller.abort();
+  }, [fetchInterviews]);
 
   // Performance graph data
   const performanceData = useMemo(() => {
     return [...interviews]
-      .filter((item) => Number.isFinite(Number(item.totalScore)))
+      .filter((item) =>
+        Number.isFinite(Number(item.totalScore))
+      )
       .sort(
         (a, b) =>
           new Date(a.createdAt) - new Date(b.createdAt)
@@ -80,46 +106,77 @@ const Dashboard = () => {
 
   // Activity graph: last 7 days
   const activityData = useMemo(() => {
+    const counts = new Map();
+
+    interviews.forEach((item) => {
+      const date = new Date(item.createdAt);
+
+      if (Number.isNaN(date.getTime())) return;
+
+      const key = [
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+      ].join("-");
+
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+
     const days = [];
 
     for (let i = 6; i >= 0; i--) {
       const date = new Date();
+
       date.setHours(0, 0, 0, 0);
       date.setDate(date.getDate() - i);
 
-      const count = interviews.filter((item) => {
-        const interviewDate = new Date(item.createdAt);
-
-        return (
-          interviewDate.getFullYear() === date.getFullYear() &&
-          interviewDate.getMonth() === date.getMonth() &&
-          interviewDate.getDate() === date.getDate()
-        );
-      }).length;
+      const key = [
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+      ].join("-");
 
       days.push({
         day: date.toLocaleDateString("en-IN", {
           weekday: "short"
         }),
-        interviews: count
+        interviews: counts.get(key) || 0
       });
     }
 
     return days;
   }, [interviews]);
 
+  // Average score
   const averageScore = useMemo(() => {
-    if (!interviews.length) return "0.0";
+    const scoredInterviews = interviews.filter((item) =>
+      Number.isFinite(Number(item.totalScore))
+    );
 
-    const total = interviews.reduce(
-      (sum, item) => sum + Number(item.totalScore || 0),
+    if (!scoredInterviews.length) return "0.0";
+
+    const total = scoredInterviews.reduce(
+      (sum, item) => sum + Number(item.totalScore),
       0
     );
 
-    return (total / interviews.length).toFixed(1);
+    return (total / scoredInterviews.length).toFixed(1);
   }, [interviews]);
 
-  const recentInterviews = interviews.slice(0, 4);
+  // Recent interviews
+  const recentInterviews = useMemo(
+    () => interviews.slice(0, 4),
+    [interviews]
+  );
+
+  const weeklyTotal = useMemo(
+    () =>
+      activityData.reduce(
+        (sum, item) => sum + item.interviews,
+        0
+      ),
+    [activityData]
+  );
 
   return (
     <div className="p-5 md:p-8 max-w-[1600px] mx-auto">
@@ -128,6 +185,7 @@ const Dashboard = () => {
       <section className="relative overflow-hidden bg-gradient-to-r from-green-800 via-green-700 to-emerald-500 rounded-3xl p-7 md:p-10 text-white mb-8 shadow-lg shadow-green-900/10">
 
         <div className="relative z-10 max-w-2xl">
+
           <div className="inline-flex items-center gap-2 bg-white/15 px-3 py-1.5 rounded-full text-xs font-semibold mb-5">
             <BsStars />
             AI-powered interview preparation
@@ -151,14 +209,18 @@ const Dashboard = () => {
             Start New Interview
             <BsArrowRight />
           </Link>
+
         </div>
 
         <div className="absolute -right-12 -bottom-24 w-80 h-80 rounded-full border-[40px] border-white/10" />
+
         <div className="absolute right-28 -top-24 w-48 h-48 rounded-full bg-white/10 blur-2xl" />
+
       </section>
 
       {/* Overview */}
       <section className="mb-9">
+
         <div className="mb-5">
           <h2 className="text-xl font-bold text-gray-900">
             Your Overview
@@ -170,10 +232,12 @@ const Dashboard = () => {
         </div>
 
         <StatsCards interviews={interviews} />
+
       </section>
 
       {/* Analytics Heading */}
       <section className="mb-5">
+
         <h2 className="text-xl font-bold text-gray-900">
           Performance Analytics
         </h2>
@@ -181,18 +245,23 @@ const Dashboard = () => {
         <p className="text-sm text-gray-500 mt-1">
           Understand your progress through real interview data.
         </p>
+
       </section>
 
+      {/* Error Message */}
       {error && (
         <div className="bg-red-50 border border-red-100 text-red-600 rounded-xl p-4 mb-5 text-sm">
+
           {error}
 
           <button
-            onClick={fetchInterviews}
+            type="button"
+            onClick={() => fetchInterviews()}
             className="ml-2 font-bold underline"
           >
             Try again
           </button>
+
         </div>
       )}
 
@@ -203,6 +272,7 @@ const Dashboard = () => {
         <div className="xl:col-span-2 bg-white border border-gray-100 rounded-2xl p-5 md:p-6 shadow-sm">
 
           <div className="flex items-center justify-between mb-6">
+
             <div>
               <h3 className="font-bold text-gray-900">
                 Performance Trend
@@ -216,6 +286,7 @@ const Dashboard = () => {
             <div className="w-10 h-10 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
               <BsGraphUp size={20} />
             </div>
+
           </div>
 
           {loading ? (
@@ -224,6 +295,7 @@ const Dashboard = () => {
             </div>
           ) : performanceData.length === 0 ? (
             <div className="h-[260px] flex flex-col items-center justify-center text-center">
+
               <BsGraphUp className="text-3xl text-green-300 mb-3" />
 
               <p className="font-semibold text-gray-700">
@@ -233,10 +305,12 @@ const Dashboard = () => {
               <p className="text-xs text-gray-400 mt-1">
                 Complete an interview to see your graph.
               </p>
+
             </div>
           ) : (
             <>
               <div className="mb-3">
+
                 <span className="text-3xl font-extrabold text-gray-900">
                   {averageScore}
                 </span>
@@ -244,10 +318,12 @@ const Dashboard = () => {
                 <span className="text-sm text-gray-400 ml-2">
                   Average score / 10
                 </span>
+
               </div>
 
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={performanceData}>
+
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
@@ -283,16 +359,19 @@ const Dashboard = () => {
                     }}
                     activeDot={{ r: 7 }}
                   />
+
                 </LineChart>
               </ResponsiveContainer>
             </>
           )}
+
         </div>
 
         {/* Activity Bar Graph */}
         <div className="bg-white border border-gray-100 rounded-2xl p-5 md:p-6 shadow-sm">
 
           <div className="flex items-center justify-between mb-6">
+
             <div>
               <h3 className="font-bold text-gray-900">
                 Interview Activity
@@ -306,6 +385,7 @@ const Dashboard = () => {
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <BsCalendarCheck size={20} />
             </div>
+
           </div>
 
           {loading ? (
@@ -315,20 +395,20 @@ const Dashboard = () => {
           ) : (
             <>
               <div className="mb-3">
+
                 <span className="text-3xl font-extrabold text-gray-900">
-                  {activityData.reduce(
-                    (sum, item) => sum + item.interviews,
-                    0
-                  )}
+                  {weeklyTotal}
                 </span>
 
                 <span className="text-sm text-gray-400 ml-2">
                   Sessions this week
                 </span>
+
               </div>
 
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={activityData}>
+
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
@@ -357,15 +437,19 @@ const Dashboard = () => {
                     radius={[6, 6, 0, 0]}
                     barSize={25}
                   />
+
                 </BarChart>
               </ResponsiveContainer>
             </>
           )}
+
         </div>
+
       </section>
 
       {/* Quick Actions */}
       <section className="mb-9">
+
         <h2 className="text-xl font-bold text-gray-900 mb-5">
           Quick Actions
         </h2>
@@ -376,6 +460,7 @@ const Dashboard = () => {
             to="/dashboard/interview"
             className="group bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-green-200 transition"
           >
+
             <div className="w-12 h-12 bg-green-50 text-green-600 rounded-xl flex items-center justify-center mb-5">
               <BsMicFill size={23} />
             </div>
@@ -393,12 +478,14 @@ const Dashboard = () => {
               Start practicing
               <BsArrowUpRight className="group-hover:translate-x-1 group-hover:-translate-y-1 transition" />
             </span>
+
           </Link>
 
           <Link
             to="/dashboard/resume"
             className="group bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-blue-200 transition"
           >
+
             <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center mb-5">
               <BsFileEarmarkPerson size={23} />
             </div>
@@ -416,15 +503,18 @@ const Dashboard = () => {
               Explore analyzer
               <BsArrowUpRight className="group-hover:translate-x-1 group-hover:-translate-y-1 transition" />
             </span>
+
           </Link>
 
         </div>
+
       </section>
 
       {/* Recent Interviews */}
       <section className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
 
         <div className="flex items-center justify-between mb-5">
+
           <div>
             <h2 className="text-lg font-bold text-gray-900">
               Recent Interviews
@@ -442,6 +532,7 @@ const Dashboard = () => {
             View all
             <BsArrowRight />
           </Link>
+
         </div>
 
         {loading ? (
@@ -450,6 +541,7 @@ const Dashboard = () => {
           </p>
         ) : recentInterviews.length === 0 ? (
           <div className="text-center py-10">
+
             <div className="w-14 h-14 bg-green-50 text-green-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <BsClockHistory size={25} />
             </div>
@@ -469,14 +561,17 @@ const Dashboard = () => {
               Start Interview
               <BsArrowRight />
             </Link>
+
           </div>
         ) : (
           <div className="space-y-3">
+
             {recentInterviews.map((item) => (
               <div
                 key={item._id}
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-gray-100 hover:bg-green-50/40 transition"
               >
+
                 <div>
                   <h3 className="font-bold text-gray-800">
                     {item.role}
@@ -489,6 +584,7 @@ const Dashboard = () => {
                 </div>
 
                 <div className="flex items-center gap-4">
+
                   <span className="text-sm text-gray-500">
                     {item.questions?.length || 0} Questions
                   </span>
@@ -496,14 +592,18 @@ const Dashboard = () => {
                   <span className="bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-sm font-bold">
                     {Number(item.totalScore || 0).toFixed(1)}/10
                   </span>
+
                 </div>
+
               </div>
             ))}
+
           </div>
         )}
 
       </section>
 
+      {/* Footer */}
       <footer className="text-center text-xs text-gray-400 py-8">
         © 2026 Nexora AI. All rights reserved.
       </footer>

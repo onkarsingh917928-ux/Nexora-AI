@@ -1,5 +1,11 @@
 
-import React, { useEffect, useState } from "react";
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  useRef
+} from "react";
+
 import axios from "axios";
 import { ServerUrl } from "../config";
 
@@ -9,21 +15,46 @@ import {
   BsClockHistory,
   BsCodeSlash,
   BsArrowLeft,
-  BsEye,
-  BsCalendar3,
-  BsCpu
+  BsEye
 } from "react-icons/bs";
 
 import { FiLoader } from "react-icons/fi";
 
+const DEFAULT_STATS = {
+  total: 0,
+  accepted: 0,
+  rejected: 0
+};
+
+const REQUEST_TIMEOUT = 30000;
+
+const formatDate = (date) => {
+  if (!date) return "N/A";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "N/A";
+  }
+
+  return parsedDate.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+};
+
+const getStatusStyle = (status) => {
+  return status === "Accepted"
+    ? "bg-green-100 text-green-700"
+    : "bg-red-100 text-red-700";
+};
+
 const SubmissionHistory = () => {
   const [submissions, setSubmissions] = useState([]);
-
-  const [stats, setStats] = useState({
-    total: 0,
-    accepted: 0,
-    rejected: 0
-  });
+  const [stats, setStats] = useState(DEFAULT_STATS);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -32,57 +63,90 @@ const SubmissionHistory = () => {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState("");
 
+  const detailsControllerRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  // Fetch submission history
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchSubmissions = async () => {
       try {
+        setLoading(true);
+        setError("");
+
         const response = await axios.get(
           `${ServerUrl}/api/submission/my-submissions`,
-          { withCredentials: true }
+          {
+            withCredentials: true,
+            signal: controller.signal,
+            timeout: REQUEST_TIMEOUT
+          }
         );
 
-        if (response.data.success) {
-          setSubmissions(response.data.submissions || []);
+        if (controller.signal.aborted) return;
 
-          setStats(response.data.stats || {
-            total: 0,
-            accepted: 0,
-            rejected: 0
+        if (response.data?.success) {
+          setSubmissions(
+            Array.isArray(response.data.submissions)
+              ? response.data.submissions
+              : []
+          );
+
+          setStats({
+            ...DEFAULT_STATS,
+            ...(response.data.stats || {})
           });
+        } else {
+          setError("Unable to load submission history.");
         }
+
       } catch (err) {
+        if (
+          axios.isCancel(err) ||
+          err.code === "ERR_CANCELED"
+        ) {
+          return;
+        }
+
         console.error("Submission history error:", err);
 
-        setError(
-          err.response?.data?.message ||
-          "Unable to load submission history."
-        );
+        if (!controller.signal.aborted) {
+          setError(
+            err.response?.data?.message ||
+            "Unable to load submission history."
+          );
+        }
+
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchSubmissions();
+
+    return () => controller.abort();
   }, []);
 
-  const formatDate = (date) => {
-    return new Date(date).toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit"
-    });
-  };
+  // Cleanup pending details request
+  useEffect(() => {
+    mountedRef.current = true;
 
-  const getStatusStyle = (status) => {
-    if (status === "Accepted") {
-      return "bg-green-100 text-green-700";
-    }
+    return () => {
+      mountedRef.current = false;
+      detailsControllerRef.current?.abort();
+    };
+  }, []);
 
-    return "bg-red-100 text-red-700";
-  };
+  // View submission details
+  const handleViewDetails = useCallback(async (id) => {
+    detailsControllerRef.current?.abort();
 
-  const handleViewDetails = async (id) => {
+    const controller = new AbortController();
+    detailsControllerRef.current = controller;
+
     setDetailsLoading(true);
     setDetailsError("");
     setSelectedSubmission(null);
@@ -90,25 +154,63 @@ const SubmissionHistory = () => {
     try {
       const response = await axios.get(
         `${ServerUrl}/api/submission/${id}`,
-        { withCredentials: true }
+        {
+          withCredentials: true,
+          signal: controller.signal,
+          timeout: REQUEST_TIMEOUT
+        }
       );
 
-      if (response.data.success) {
-        setSelectedSubmission(response.data.submission);
+      if (
+        controller.signal.aborted ||
+        !mountedRef.current
+      ) {
+        return;
       }
+
+      if (response.data?.success) {
+        setSelectedSubmission(response.data.submission);
+      } else {
+        setDetailsError("Unable to load submission details.");
+      }
+
     } catch (err) {
+      if (
+        axios.isCancel(err) ||
+        err.code === "ERR_CANCELED"
+      ) {
+        return;
+      }
+
       console.error("Submission details error:", err);
 
-      setDetailsError(
-        err.response?.data?.message ||
-        "Unable to load submission details."
-      );
-    } finally {
-      setDetailsLoading(false);
-    }
-  };
+      if (!controller.signal.aborted && mountedRef.current) {
+        setDetailsError(
+          err.response?.data?.message ||
+          "Unable to load submission details."
+        );
+      }
 
-  // Submission Details Screen
+    } finally {
+      if (
+        !controller.signal.aborted &&
+        mountedRef.current
+      ) {
+        setDetailsLoading(false);
+      }
+    }
+  }, []);
+
+  // Back to submission list
+  const handleBack = useCallback(() => {
+    detailsControllerRef.current?.abort();
+
+    setSelectedSubmission(null);
+    setDetailsError("");
+    setDetailsLoading(false);
+  }, []);
+
+  // Selected submission details screen
   if (selectedSubmission) {
     const item = selectedSubmission;
 
@@ -117,7 +219,8 @@ const SubmissionHistory = () => {
         <div className="max-w-6xl mx-auto">
 
           <button
-            onClick={() => setSelectedSubmission(null)}
+            type="button"
+            onClick={handleBack}
             className="flex items-center gap-2 text-green-700 font-semibold mb-7 hover:text-green-800"
           >
             <BsArrowLeft />
@@ -149,6 +252,7 @@ const SubmissionHistory = () => {
 
               <div className="bg-gray-50 rounded-xl p-4">
                 <p className="text-sm text-gray-500">Language</p>
+
                 <h3 className="font-bold text-gray-800 uppercase mt-2">
                   {item.language}
                 </h3>
@@ -156,6 +260,7 @@ const SubmissionHistory = () => {
 
               <div className="bg-gray-50 rounded-xl p-4">
                 <p className="text-sm text-gray-500">Test Cases</p>
+
                 <h3 className="font-bold text-gray-800 mt-2">
                   {item.passedTestCases}/{item.totalTestCases}
                 </h3>
@@ -163,6 +268,7 @@ const SubmissionHistory = () => {
 
               <div className="bg-gray-50 rounded-xl p-4">
                 <p className="text-sm text-gray-500">Execution Time</p>
+
                 <h3 className="font-bold text-gray-800 mt-2">
                   {item.executionTime} s
                 </h3>
@@ -170,6 +276,7 @@ const SubmissionHistory = () => {
 
               <div className="bg-gray-50 rounded-xl p-4">
                 <p className="text-sm text-gray-500">Submitted At</p>
+
                 <h3 className="font-bold text-gray-800 mt-2 text-sm">
                   {formatDate(item.createdAt)}
                 </h3>
@@ -181,6 +288,7 @@ const SubmissionHistory = () => {
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <BsCodeSlash className="text-green-600 text-xl" />
+
                 <h2 className="text-xl font-bold text-gray-800">
                   Submitted Code
                 </h2>
@@ -215,7 +323,7 @@ const SubmissionHistory = () => {
     );
   }
 
-  // Submission History Screen
+  // Submission history screen
   return (
     <div className="min-h-screen bg-[#f6faf7] p-4 md:p-8">
 
@@ -352,6 +460,7 @@ const SubmissionHistory = () => {
 
                       <td className="px-6 py-4">
                         <button
+                          type="button"
                           onClick={() => handleViewDetails(item._id)}
                           className="flex items-center gap-2 text-green-700 hover:text-green-900 font-semibold text-sm"
                         >

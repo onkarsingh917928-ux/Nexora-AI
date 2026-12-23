@@ -1,7 +1,8 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { motion } from "motion/react";
+
 import {
   BsStars,
   BsBullseye,
@@ -10,22 +11,48 @@ import {
   BsArrowRight,
   BsArrowClockwise
 } from "react-icons/bs";
+
 import { ServerUrl } from "../config";
+
+const getProgressWidth = (score) => {
+  const value = Number(score) || 0;
+  return `${Math.max(0, Math.min(10, value)) * 10}%`;
+};
 
 const ImprovementPlan = () => {
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchPlan = async () => {
+  const mountedRef = useRef(false);
+  const controllerRef = useRef(null);
+  const requestIdRef = useRef(0);
+
+  const fetchPlan = useCallback(async () => {
+    // Cancel previous request if refresh is clicked again.
+    controllerRef.current?.abort();
+
+    const controller = new AbortController();
+    controllerRef.current = controller;
+
+    const requestId = ++requestIdRef.current;
+
     try {
       setLoading(true);
       setError("");
 
       const { data } = await axios.get(
         `${ServerUrl}/api/interview/improvement-plan`,
-        { withCredentials: true }
+        {
+          withCredentials: true,
+          signal: controller.signal,
+          timeout: 30000
+        }
       );
+
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
 
       if (data.success && data.hasData) {
         setPlan(data.plan);
@@ -33,18 +60,37 @@ const ImprovementPlan = () => {
         setPlan(null);
       }
     } catch (err) {
+      if (
+        axios.isCancel(err) ||
+        err.code === "ERR_CANCELED" ||
+        !mountedRef.current ||
+        requestId !== requestIdRef.current
+      ) {
+        return;
+      }
+
       setError(
         err.response?.data?.message ||
-        "Unable to load your improvement plan."
+        (err.code === "ECONNABORTED"
+          ? "Request timed out. Please try again."
+          : "Unable to load your improvement plan.")
       );
     } finally {
-      setLoading(false);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     fetchPlan();
-  }, []);
+
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+    };
+  }, [fetchPlan]);
 
   if (loading) {
     return (
@@ -64,9 +110,11 @@ const ImprovementPlan = () => {
       <div className="min-h-screen bg-[#f6faf7] flex items-center justify-center p-6">
         <div className="bg-white rounded-2xl p-8 text-center shadow-sm max-w-md w-full">
           <p className="text-red-600 mb-5">{error}</p>
+
           <button
             onClick={fetchPlan}
-            className="bg-green-600 text-white px-6 py-3 rounded-xl"
+            disabled={loading}
+            className="bg-green-600 text-white px-6 py-3 rounded-xl disabled:opacity-60"
           >
             Try Again
           </button>
@@ -80,9 +128,11 @@ const ImprovementPlan = () => {
       <div className="min-h-screen bg-[#f6faf7] flex items-center justify-center p-6">
         <div className="bg-white rounded-2xl p-8 text-center shadow-sm max-w-md w-full">
           <BsStars className="text-5xl text-green-600 mx-auto mb-4" />
+
           <h2 className="text-xl font-bold text-gray-800 mb-2">
             No Improvement Plan Yet
           </h2>
+
           <p className="text-gray-500">
             Complete an interview to receive personalized AI suggestions.
           </p>
@@ -116,9 +166,10 @@ const ImprovementPlan = () => {
 
           <button
             onClick={fetchPlan}
-            className="flex items-center justify-center gap-2 bg-white border border-green-200 text-green-700 px-5 py-3 rounded-xl hover:bg-green-50 transition"
+            disabled={loading}
+            className="flex items-center justify-center gap-2 bg-white border border-green-200 text-green-700 px-5 py-3 rounded-xl hover:bg-green-50 transition disabled:opacity-60"
           >
-            <BsArrowClockwise />
+            <BsArrowClockwise className={loading ? "animate-spin" : ""} />
             Refresh Plan
           </button>
         </div>
@@ -131,7 +182,9 @@ const ImprovementPlan = () => {
         >
           <div className="flex items-center gap-2 mb-4">
             <BsStars className="text-xl" />
-            <span className="font-semibold">YOUR PERFORMANCE INSIGHT</span>
+            <span className="font-semibold">
+              YOUR PERFORMANCE INSIGHT
+            </span>
           </div>
 
           <p className="text-lg md:text-xl leading-relaxed">
@@ -185,12 +238,7 @@ const ImprovementPlan = () => {
                 <div className="w-full h-2 bg-gray-100 rounded-full mb-4">
                   <div
                     className="h-2 bg-orange-400 rounded-full"
-                    style={{
-                      width: `${Math.max(
-                        0,
-                        Math.min(10, Number(area.currentScore) || 0)
-                      ) * 10}%`
-                    }}
+                    style={{ width: getProgressWidth(area.currentScore) }}
                   />
                 </div>
 
@@ -202,6 +250,7 @@ const ImprovementPlan = () => {
                   <p className="text-xs font-bold text-green-700 mb-1">
                     RECOMMENDATION
                   </p>
+
                   <p className="text-sm text-gray-700">
                     {area.recommendation}
                   </p>
@@ -227,6 +276,7 @@ const ImprovementPlan = () => {
                 <span className="w-8 h-8 rounded-lg bg-green-100 text-green-700 flex items-center justify-center font-bold">
                   {index + 1}
                 </span>
+
                 <p className="text-sm font-medium text-gray-700">
                   {topic}
                 </p>
@@ -252,6 +302,7 @@ const ImprovementPlan = () => {
                   <h3 className="font-bold text-gray-800 mb-1">
                     {step.title}
                   </h3>
+
                   <p className="text-sm text-gray-500 leading-relaxed">
                     {step.description}
                   </p>

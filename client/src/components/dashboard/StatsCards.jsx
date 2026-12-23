@@ -1,6 +1,7 @@
 
-import React, { useMemo } from "react";
+import React, { useMemo, memo } from "react";
 import { useSelector } from "react-redux";
+
 import {
   BsCoin,
   BsMic,
@@ -8,6 +9,7 @@ import {
   BsGraphUp
 } from "react-icons/bs";
 
+// Format practice duration
 const formatPracticeTime = (seconds) => {
   const totalMinutes = Math.round(seconds / 60);
 
@@ -26,13 +28,21 @@ const formatPracticeTime = (seconds) => {
 };
 
 const StatsCards = ({ interviews = [] }) => {
-  const userData = useSelector((state) => state.user.userData);
+  const credits = useSelector(
+    (state) => state.user.userData?.credits
+  );
 
   const stats = useMemo(() => {
     const completed = interviews.length;
 
     const totalScore = interviews.reduce(
-      (sum, item) => sum + Number(item.totalScore || 0),
+      (sum, item) => {
+        const score = Number(item.totalScore);
+
+        return sum + (
+          Number.isFinite(score) ? score : 0
+        );
+      },
       0
     );
 
@@ -42,16 +52,22 @@ const StatsCards = ({ interviews = [] }) => {
 
     // Duration is stored in seconds.
     const totalPracticeSeconds = interviews.reduce(
-      (sum, item) => sum + Math.max(0, Number(item.duration) || 0),
+      (sum, item) => {
+        const duration = Number(item.duration);
+
+        return sum + (
+          Number.isFinite(duration)
+            ? Math.max(0, duration)
+            : 0
+        );
+      },
       0
     );
-
-    const practiceTime = formatPracticeTime(totalPracticeSeconds);
 
     return [
       {
         title: "Available Credits",
-        value: userData?.credits ?? "--",
+        value: credits ?? "--",
         description: "Your current balance",
         icon: BsCoin,
         color: "bg-green-50 text-green-600"
@@ -65,7 +81,7 @@ const StatsCards = ({ interviews = [] }) => {
       },
       {
         title: "Practice Time",
-        value: practiceTime,
+        value: formatPracticeTime(totalPracticeSeconds),
         description: "Total interview practice time",
         icon: BsClockHistory,
         color: "bg-purple-50 text-purple-600"
@@ -78,10 +94,11 @@ const StatsCards = ({ interviews = [] }) => {
         color: "bg-orange-50 text-orange-600"
       }
     ];
-  }, [interviews, userData?.credits]);
+  }, [interviews, credits]);
 
   return (
     <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5">
+
       {stats.map((stat) => {
         const Icon = stat.icon;
 
@@ -90,7 +107,9 @@ const StatsCards = ({ interviews = [] }) => {
             key={stat.title}
             className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm hover:shadow-md transition"
           >
+
             <div className="flex items-center justify-between mb-5">
+
               <p className="text-sm text-gray-500 font-medium">
                 {stat.title}
               </p>
@@ -98,6 +117,7 @@ const StatsCards = ({ interviews = [] }) => {
               <div className={`p-3 rounded-xl ${stat.color}`}>
                 <Icon size={21} />
               </div>
+
             </div>
 
             <h3 className="text-3xl font-extrabold text-gray-900">
@@ -107,11 +127,13 @@ const StatsCards = ({ interviews = [] }) => {
             <p className="text-xs text-gray-400 mt-2">
               {stat.description}
             </p>
+
           </div>
         );
       })}
+
     </div>
   );
 };
 
-export default StatsCards;
+export default memo(StatsCards);

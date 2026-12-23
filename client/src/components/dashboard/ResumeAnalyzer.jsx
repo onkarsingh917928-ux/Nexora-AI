@@ -1,6 +1,14 @@
 
-import React, { useState } from "react";
+import React, {
+  memo,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+  useMemo,
+} from "react";
 import axios from "axios";
+
 import {
   BsFileEarmarkPdf,
   BsCloudUpload,
@@ -8,9 +16,33 @@ import {
   BsLightbulb,
   BsArrowRepeat,
   BsBriefcase,
-  BsStars
+  BsStars,
 } from "react-icons/bs";
+
 import { ServerUrl } from "../../config";
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ANALYSIS_TIMEOUT = 120000;
+
+const renderList = (items, emptyText) => {
+  if (!Array.isArray(items) || items.length === 0) {
+    return <p className="text-sm text-gray-500">{emptyText}</p>;
+  }
+
+  return (
+    <ul className="space-y-2">
+      {items.map((item, index) => (
+        <li
+          key={`${index}-${String(item)}`}
+          className="flex items-start gap-2 text-sm leading-relaxed text-gray-700"
+        >
+          <BsCheckCircle className="mt-0.5 shrink-0 text-green-600" />
+          <span>{String(item)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 const ResumeAnalyzer = () => {
   const [file, setFile] = useState(null);
@@ -18,8 +50,28 @@ const ResumeAnalyzer = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleFileChange = (event) => {
+  const fileInputRef = useRef(null);
+  const requestRef = useRef(null);
+  const runningRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      requestRef.current?.abort();
+    };
+  }, []);
+
+  const score = useMemo(
+    () => Math.max(0, Math.min(100, Number(analysis?.score) || 0)),
+    [analysis?.score]
+  );
+
+  const handleFileChange = useCallback((event) => {
     const selected = event.target.files?.[0];
+
     setError("");
     setAnalysis(null);
 
@@ -28,17 +80,18 @@ const ResumeAnalyzer = () => {
       return;
     }
 
-    if (
-      selected.type !== "application/pdf" ||
-      !selected.name.toLowerCase().endsWith(".pdf")
-    ) {
+    const isPDF =
+      selected.type === "application/pdf" &&
+      selected.name.toLowerCase().endsWith(".pdf");
+
+    if (!isPDF) {
       setFile(null);
       setError("Please select a PDF file.");
       event.target.value = "";
       return;
     }
 
-    if (selected.size > 5 * 1024 * 1024) {
+    if (selected.size > MAX_FILE_SIZE) {
       setFile(null);
       setError("PDF size must be 5 MB or less.");
       event.target.value = "";
@@ -46,13 +99,20 @@ const ResumeAnalyzer = () => {
     }
 
     setFile(selected);
-  };
+  }, []);
 
-  const handleAnalyze = async () => {
-    if (!file) {
-      setError("Please choose your resume PDF first.");
+  const handleAnalyze = useCallback(async () => {
+    if (!file || runningRef.current) {
+      if (!file) {
+        setError("Please choose your resume PDF first.");
+      }
       return;
     }
+
+    runningRef.current = true;
+
+    const controller = new AbortController();
+    requestRef.current = controller;
 
     try {
       setLoading(true);
@@ -65,8 +125,14 @@ const ResumeAnalyzer = () => {
       const response = await axios.post(
         `${ServerUrl}/api/resume/analyze`,
         formData,
-        { withCredentials: true }
+        {
+          withCredentials: true,
+          signal: controller.signal,
+          timeout: ANALYSIS_TIMEOUT,
+        }
       );
+
+      if (!mountedRef.current) return;
 
       if (!response.data?.success || !response.data?.analysis) {
         throw new Error(
@@ -76,42 +142,45 @@ const ResumeAnalyzer = () => {
 
       setAnalysis(response.data.analysis);
     } catch (err) {
+      if (
+        !mountedRef.current ||
+        axios.isCancel(err) ||
+        err.code === "ERR_CANCELED"
+      ) {
+        return;
+      }
+
       console.error("Resume analyzer error:", err);
 
       setError(
         err.response?.data?.message ||
-        err.message ||
-        "Unable to analyze resume. Please try again."
+          err.message ||
+          "Unable to analyze resume. Please try again."
       );
     } finally {
-      setLoading(false);
+      runningRef.current = false;
+
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+      }
+
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [file]);
 
-  const score = Math.max(
-    0,
-    Math.min(100, Number(analysis?.score) || 0)
-  );
+  const handleReset = useCallback(() => {
+    requestRef.current?.abort();
 
-  const renderList = (items, emptyText) => {
-    if (!Array.isArray(items) || items.length === 0) {
-      return <p className="text-sm text-gray-500">{emptyText}</p>;
+    setAnalysis(null);
+    setFile(null);
+    setError("");
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
-
-    return (
-      <ul className="space-y-2">
-        {items.map((item, index) => (
-          <li
-            key={index}
-            className="flex items-start gap-2 text-sm leading-relaxed text-gray-700"
-          >
-            <BsCheckCircle className="mt-0.5 shrink-0 text-green-600" />
-            <span>{String(item)}</span>
-          </li>
-        ))}
-      </ul>
-    );
-  };
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -145,6 +214,7 @@ const ResumeAnalyzer = () => {
           </span>
 
           <input
+            ref={fileInputRef}
             type="file"
             accept=".pdf,application/pdf"
             onChange={handleFileChange}
@@ -154,7 +224,10 @@ const ResumeAnalyzer = () => {
         </label>
 
         {error && (
-          <p className="mt-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">
+          <p
+            role="alert"
+            className="mt-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700"
+          >
             {error}
           </p>
         )}
@@ -188,9 +261,11 @@ const ResumeAnalyzer = () => {
       {loading && (
         <div className="rounded-2xl border border-green-100 bg-white p-8 text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-green-100 border-t-green-600" />
+
           <p className="mt-4 font-semibold text-gray-800">
             AI is reviewing your resume
           </p>
+
           <p className="mt-1 text-sm text-gray-500">
             Please keep this page open.
           </p>
@@ -214,7 +289,7 @@ const ResumeAnalyzer = () => {
 
               <div className="mt-4 h-3 overflow-hidden rounded-full bg-gray-100">
                 <div
-                  className="h-full rounded-full bg-green-500"
+                  className="h-full rounded-full bg-green-500 transition-all"
                   style={{ width: `${score}%` }}
                 />
               </div>
@@ -247,7 +322,10 @@ const ResumeAnalyzer = () => {
               <h3 className="mb-4 flex items-center gap-2 font-bold text-orange-600">
                 <BsLightbulb /> Areas to improve
               </h3>
-              {renderList(analysis.improvements, "No improvements listed.")}
+              {renderList(
+                analysis.improvements,
+                "No improvements listed."
+              )}
             </div>
 
             <div className="rounded-2xl border border-gray-100 bg-white p-6">
@@ -261,7 +339,10 @@ const ResumeAnalyzer = () => {
               <h3 className="mb-4 font-bold text-gray-900">
                 Skills to consider developing
               </h3>
-              {renderList(analysis.missingSkills, "No additional skills suggested.")}
+              {renderList(
+                analysis.missingSkills,
+                "No additional skills suggested."
+              )}
             </div>
           </section>
 
@@ -270,6 +351,7 @@ const ResumeAnalyzer = () => {
               <h3 className="mb-3 font-bold text-gray-900">
                 Formatting feedback
               </h3>
+
               <p className="text-sm leading-relaxed text-gray-600">
                 {analysis.formattingFeedback || "No feedback available."}
               </p>
@@ -279,6 +361,7 @@ const ResumeAnalyzer = () => {
               <h3 className="mb-3 font-bold text-gray-900">
                 ATS readability feedback
               </h3>
+
               <p className="text-sm leading-relaxed text-gray-600">
                 {analysis.atsFeedback || "No feedback available."}
               </p>
@@ -291,25 +374,29 @@ const ResumeAnalyzer = () => {
                 <BsBriefcase className="text-green-700" />
                 Suggested roles
               </h3>
-              {renderList(analysis.recommendedRoles, "No roles suggested.")}
+
+              {renderList(
+                analysis.recommendedRoles,
+                "No roles suggested."
+              )}
             </div>
 
             <div className="rounded-2xl border border-gray-100 bg-white p-6">
               <h3 className="mb-4 font-bold text-gray-900">
                 Action plan
               </h3>
-              {renderList(analysis.actionPlan, "No action plan provided.")}
+
+              {renderList(
+                analysis.actionPlan,
+                "No action plan provided."
+              )}
             </div>
           </section>
 
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => {
-                setAnalysis(null);
-                setFile(null);
-                setError("");
-              }}
+              onClick={handleReset}
               className="inline-flex items-center gap-2 rounded-xl border border-green-200 px-5 py-3 font-semibold text-green-700 hover:bg-green-50"
             >
               <BsArrowRepeat />
@@ -322,4 +409,4 @@ const ResumeAnalyzer = () => {
   );
 };
 
-export default ResumeAnalyzer;
+export default memo(ResumeAnalyzer);
