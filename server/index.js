@@ -45,7 +45,7 @@ app.use(
 // MIDDLEWARES
 // ==========================================
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
 
 // ==========================================
@@ -70,6 +70,13 @@ app.get("/", (req, res) => {
     message: "Nexora AI API is running"
   });
 });
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    status: "healthy",
+    message: "Nexora AI backend is running"
+  });
+});
 
 
 const PORT = process.env.PORT || 8000;
@@ -78,10 +85,13 @@ const startServer = async () => {
   try {
     await connectDB();
 
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Nexora AI server running on port ${PORT}`);
-      console.log("Allowed frontend origins:", allowedOrigins);
-    });
+    const server = app.listen(PORT, "0.0.0.0", () => {
+   console.log(`Nexora AI server running on port ${PORT}`);
+   console.log("Allowed frontend origins:", allowedOrigins);
+  });
+
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
   } catch (error) {
     console.error("Server startup failed:", error);
     process.exit(1);

@@ -1,6 +1,7 @@
+
 import jwt from "jsonwebtoken";
 
-const genToken = async (userID) => {
+const genToken = (userID) => {
   if (!process.env.JWT_SECRET) {
     throw new Error("JWT_SECRET is missing");
   }
@@ -8,7 +9,9 @@ const genToken = async (userID) => {
   return jwt.sign(
     { userID },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    {
+      expiresIn: "7d"
+    }
   );
 };
 

@@ -28,6 +28,7 @@ export const googleAuth = async (req, res) => {
       });
     }
 
+    // 1. Verify Firebase token
     const decodedToken = await firebaseAuth.verifyIdToken(idToken);
 
     if (!decodedToken.email || !decodedToken.email_verified) {
@@ -45,38 +46,49 @@ export const googleAuth = async (req, res) => {
       requestedName?.trim() ||
       email.split("@")[0];
 
+    // 2. Find existing user
     let user = await User.findOne({
       $or: [{ firebaseUid }, { email }]
     });
 
     if (!user) {
+      // 3. Create new user
       user = await User.create({
         name,
         email,
         firebaseUid
       });
     } else {
-      if (
-        user.firebaseUid &&
-        user.firebaseUid !== firebaseUid
-      ) {
+      // Prevent linking another Firebase account
+      if (user.firebaseUid && user.firebaseUid !== firebaseUid) {
         return res.status(409).json({
           success: false,
           message: "This email is linked to another account"
         });
       }
 
-      user.firebaseUid = firebaseUid;
+      // Save only if something actually changed
+      let shouldSave = false;
+
+      if (!user.firebaseUid) {
+        user.firebaseUid = firebaseUid;
+        shouldSave = true;
+      }
 
       if (!user.name) {
         user.name = name;
+        shouldSave = true;
       }
 
-      await user.save();
+      if (shouldSave) {
+        await user.save();
+      }
     }
 
+    // 4. Generate JWT
     const token = await genToken(user._id);
 
+    // 5. Set authentication cookie
     res.cookie("token", token, getCookieOptions());
 
     return res.status(200).json({
@@ -94,7 +106,7 @@ export const googleAuth = async (req, res) => {
   } catch (error) {
     console.error("Authentication Error:", error);
 
-    return res.status(401).json({
+    return res.status(500).json({
       success: false,
       message: "Authentication failed"
     });
